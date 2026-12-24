@@ -41,9 +41,9 @@ export function TopBar({
             type="button"
             onClick={() => onSelectTab('play')}
             className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400 rounded-sm"
-            aria-label="CubeVolt home"
+            aria-label="Skivolt Launcher home"
           >
-            CubeVolt
+            Skivolt Launcher
           </button>
 
           {/* Zone 2: Clean single-line text navigation links */}

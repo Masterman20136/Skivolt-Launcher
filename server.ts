@@ -44,7 +44,7 @@ async function fetchManifest(): Promise<VersionManifestResponse> {
   try {
     const response = await fetch('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json', {
       signal: AbortSignal.timeout(6000),
-      headers: { 'User-Agent': 'CubeVoltLauncher/1.0' },
+      headers: { 'User-Agent': 'SkivoltLauncher/1.0' },
     });
     if (!response.ok) {
       throw new Error(`Mojang manifest HTTP ${response.status}`);
@@ -123,7 +123,7 @@ async function fetchVersionDetail(versionId: string): Promise<VersionDetailRespo
     try {
       const response = await fetch(url, {
         signal: AbortSignal.timeout(6000),
-        headers: { 'User-Agent': 'CubeVoltLauncher/1.0' },
+        headers: { 'User-Agent': 'SkivoltLauncher/1.0' },
       });
       if (!response.ok) {
         throw new Error(`Detail HTTP ${response.status}`);
@@ -248,7 +248,7 @@ async function fetchMods(params: {
 
     const response = await fetch(searchUrl.toString(), {
       signal: AbortSignal.timeout(6000),
-      headers: { 'User-Agent': 'CubeVoltLauncher/1.0 (https://cubevolt.app)' },
+      headers: { 'User-Agent': 'SkivoltLauncher/1.0' },
     });
 
     if (!response.ok) {
@@ -374,7 +374,7 @@ async function startServer() {
   }
 
   httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`CubeVolt server listening on http://localhost:${PORT}`);
+    console.log(`Skivolt Launcher server listening on http://localhost:${PORT}`);
   });
 }
 

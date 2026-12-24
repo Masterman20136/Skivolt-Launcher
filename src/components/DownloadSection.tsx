@@ -1,15 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import QRCode from 'qrcode';
 import {
   Check,
   Copy,
   Download,
   ExternalLink,
   Laptop,
-  MoreVertical,
-  PlusSquare,
-  Share,
   Smartphone,
   X,
 } from 'lucide-react';
@@ -33,49 +29,73 @@ const MOBILE_LABELS: Record<MobileOS, string> = {
   ios: 'iPhone',
 };
 
+const GITHUB_REPO_STORAGE_KEY = 'cubevolt_github_repo_v1';
+
+function normalizeGitHubRepo(input: string): string | null {
+  const trimmed = input.trim().replace(/\/+$/, '');
+  if (!trimmed) return null;
+  const match = trimmed.match(/^(?:https?:\/\/github\.com\/)?([a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+)(?:\.git)?(?:\/.*)?$/);
+  if (!match) return null;
+  return `https://github.com/${match[1]}`;
+}
+
 export function DownloadSection() {
   const { isInstallable, isInstalled, isIOS, isAndroid, install } = usePWAInstall();
   const [desktopOS, setDesktopOS] = useState<DesktopOS>('windows');
   const [mobileOS, setMobileOS] = useState<MobileOS>(isIOS ? 'ios' : 'android');
   const [guideTarget, setGuideTarget] = useState<GuideTarget>(null);
+  const [githubInput, setGithubInput] = useState<string>(() => {
+    try {
+      return localStorage.getItem(GITHUB_REPO_STORAGE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [savedRepoUrl, setSavedRepoUrl] = useState<string | null>(() => {
+    try {
+      const stored = localStorage.getItem(GITHUB_REPO_STORAGE_KEY) || '';
+      return normalizeGitHubRepo(stored);
+    } catch {
+      return null;
+    }
+  });
+  const [repoError, setRepoError] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
 
-  const appUrl =
-    typeof window !== 'undefined' ? window.location.origin : '';
+  const releasesUrl = savedRepoUrl ? `${savedRepoUrl}/releases/latest` : null;
+  const desktopAssetUrl = savedRepoUrl ? `${savedRepoUrl}/releases/latest/download/Skivolt-Launcher-Desktop.zip` : null;
+  const mobileAssetUrl = savedRepoUrl ? `${savedRepoUrl}/releases/latest/download/Skivolt-Launcher-Mobile.zip` : null;
 
-  useEffect(() => {
-    if (isIOS) setMobileOS('ios');
-    else if (isAndroid) setMobileOS('android');
-  }, [isIOS, isAndroid]);
+  const isPrivatePreviewUrl =
+    typeof window !== 'undefined' && window.location.hostname.includes('ais-dev-');
 
-  useEffect(() => {
-    const ua = typeof navigator !== 'undefined' ? navigator.userAgent.toLowerCase() : '';
-    if (ua.includes('mac')) setDesktopOS('macos');
-    else if (ua.includes('linux')) setDesktopOS('linux');
-    else setDesktopOS('windows');
-  }, []);
+  const handleSaveRepo = () => {
+    const normalized = normalizeGitHubRepo(githubInput);
+    if (!normalized) {
+      setRepoError('Enter a valid GitHub repo like username/skivolt-launcher or full GitHub URL.');
+      return;
+    }
+    setRepoError(null);
+    setSavedRepoUrl(normalized);
+    try {
+      localStorage.setItem(GITHUB_REPO_STORAGE_KEY, normalized);
+    } catch {
+      // ignore
+    }
+  };
 
-  useEffect(() => {
-    if (guideTarget?.kind !== 'mobile' || !appUrl) return;
-    let cancelled = false;
-    QRCode.toDataURL(appUrl, {
-      width: 168,
-      margin: 1,
-      color: { dark: '#0C0F14', light: '#FFFFFF' },
-    })
-      .then((url) => {
-        if (!cancelled) setQrDataUrl(url);
-      })
-      .catch(() => {
-        if (!cancelled) setQrDataUrl(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [guideTarget, appUrl]);
+  const handleClearRepo = () => {
+    setSavedRepoUrl(null);
+    setGithubInput('');
+    setRepoError(null);
+    try {
+      localStorage.removeItem(GITHUB_REPO_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  };
 
-  const handleDesktopInstall = async () => {
+  const handleDesktopAction = async () => {
     if (isInstallable) {
       await install();
       return;
@@ -83,7 +103,7 @@ export function DownloadSection() {
     setGuideTarget({ kind: 'desktop', os: desktopOS });
   };
 
-  const handleMobileInstall = async () => {
+  const handleMobileAction = async () => {
     if (isInstallable && (isAndroid || isIOS)) {
       await install();
       return;
@@ -91,10 +111,9 @@ export function DownloadSection() {
     setGuideTarget({ kind: 'mobile', os: mobileOS });
   };
 
-  const handleCopyUrl = async () => {
-    if (!appUrl) return;
+  const handleCopyLink = async (url: string) => {
     try {
-      await navigator.clipboard.writeText(appUrl);
+      await navigator.clipboard.writeText(url);
       setCopiedUrl(true);
       window.setTimeout(() => setCopiedUrl(false), 2000);
     } catch {
@@ -110,10 +129,10 @@ export function DownloadSection() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h2 id="download-apps-heading" className="text-xl md:text-2xl font-bold tracking-tight text-white">
-            Install CubeVolt
+            Download Skivolt Launcher
           </h2>
           <p className="mt-1 text-sm text-slate-400">
-            One-tap install as a real desktop or mobile app with its own icon — no Notepad or JSON files.
+            Desktop & mobile downloads served via GitHub Releases so there are no 403 preview errors.
           </p>
         </div>
 
@@ -128,7 +147,64 @@ export function DownloadSection() {
         </a>
       </div>
 
-      <div className="mt-6 flex flex-col gap-3 w-full">
+      {/* GitHub Repo Link Input (so Desktop/Mobile download buttons link straight to your own public GitHub Releases) */}
+      <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#11151C] p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <label htmlFor="github-repo-input" className="text-xs font-medium text-slate-300 whitespace-nowrap">
+            GitHub Repo
+          </label>
+          <input
+            id="github-repo-input"
+            type="text"
+            value={githubInput}
+            onChange={(e) => {
+              setGithubInput(e.target.value);
+              if (repoError) setRepoError(null);
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && handleSaveRepo()}
+            placeholder="e.g. yourname/skivolt-launcher"
+            className="h-9 flex-1 rounded-lg border border-white/[0.12] bg-[#0C0F14] px-3 text-xs md:text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
+          />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSaveRepo}
+              className="rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-[#06110C] hover:bg-emerald-400 transition-colors cursor-pointer min-h-[36px] whitespace-nowrap"
+            >
+              Link Releases
+            </button>
+            {savedRepoUrl && (
+              <button
+                type="button"
+                onClick={handleClearRepo}
+                className="rounded-lg px-2.5 py-1.5 text-xs text-slate-400 hover:text-white cursor-pointer min-h-[36px]"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+        {repoError && <p className="mt-2 text-xs text-red-300">{repoError}</p>}
+        {savedRepoUrl ? (
+          <p className="mt-2 text-xs text-emerald-400 truncate">
+            Connected to{' '}
+            <a
+              href={releasesUrl ?? savedRepoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 hover:text-emerald-300"
+            >
+              {savedRepoUrl}/releases
+            </a>
+          </p>
+        ) : (
+          <p className="mt-2 text-xs text-slate-500">
+            Push Skivolt Launcher to GitHub using the GitHub button in chat — then paste your repo here to activate direct Desktop and Mobile downloads from GitHub Releases.
+          </p>
+        )}
+      </div>
+
+      <div className="mt-4 flex flex-col gap-3 w-full">
         {/* Desktop App — First */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#13171F] p-5">
           <div className="flex items-start gap-4 min-w-0">
@@ -138,7 +214,7 @@ export function DownloadSection() {
             <div className="min-w-0">
               <h3 className="text-base font-bold text-white">Desktop App</h3>
               <p className="mt-0.5 text-xs md:text-sm text-slate-400">
-                Pins to your taskbar, dock, or desktop as its own standalone window.
+                Windows, macOS &amp; Linux · Direct GitHub Releases download (<code className="text-slate-300">Skivolt-Launcher-Desktop.zip</code>).
               </p>
               <div className="mt-3 inline-flex rounded-lg bg-[#0C0F14] p-0.5 border border-white/[0.07]" role="group" aria-label="Choose desktop system">
                 {(['windows', 'macos', 'linux'] as DesktopOS[]).map((os) => (
@@ -159,24 +235,38 @@ export function DownloadSection() {
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={isInstalled && !isAndroid && !isIOS}
-            onClick={handleDesktopInstall}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/[0.1] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/[0.16] disabled:opacity-70 cursor-pointer whitespace-nowrap shrink-0 min-h-[46px]"
-          >
-            {isInstalled && !isAndroid && !isIOS ? (
-              <>
-                <Check className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-                <span>Installed on PC</span>
-              </>
-            ) : (
-              <>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {desktopAssetUrl ? (
+              <a
+                href={desktopAssetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/[0.1] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/[0.16] whitespace-nowrap shrink-0 min-h-[46px]"
+              >
                 <Download className="h-4 w-4" aria-hidden="true" />
-                <span>Install for {DESKTOP_LABELS[desktopOS]}</span>
-              </>
+                <span>Download Desktop (GitHub)</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled={isInstalled && !isAndroid && !isIOS}
+                onClick={handleDesktopAction}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/[0.1] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/[0.16] disabled:opacity-70 cursor-pointer whitespace-nowrap shrink-0 min-h-[46px]"
+              >
+                {isInstalled && !isAndroid && !isIOS ? (
+                  <>
+                    <Check className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                    <span>Installed on PC</span>
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    <span>Download Desktop ({DESKTOP_LABELS[desktopOS]})</span>
+                  </>
+                )}
+              </button>
             )}
-          </button>
+          </div>
         </div>
 
         {/* Mobile App — Directly Below Desktop App */}
@@ -188,7 +278,7 @@ export function DownloadSection() {
             <div className="min-w-0">
               <h3 className="text-base font-bold text-white">Mobile App</h3>
               <p className="mt-0.5 text-xs md:text-sm text-slate-400">
-                Full-screen home screen icon with touch buttons and offline access.
+                Android &amp; iPhone · Direct GitHub Releases download (<code className="text-slate-300">Skivolt-Launcher-Mobile.zip</code>).
               </p>
               <div className="mt-3 inline-flex rounded-lg bg-[#0C0F14] p-0.5 border border-white/[0.07]" role="group" aria-label="Choose mobile system">
                 {(['android', 'ios'] as MobileOS[]).map((os) => (
@@ -209,28 +299,42 @@ export function DownloadSection() {
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={isInstalled && (isAndroid || isIOS)}
-            onClick={handleMobileInstall}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-[#06110C] transition-colors hover:bg-emerald-400 disabled:opacity-70 cursor-pointer whitespace-nowrap shrink-0 min-h-[46px]"
-          >
-            {isInstalled && (isAndroid || isIOS) ? (
-              <>
-                <Check className="h-4 w-4" aria-hidden="true" />
-                <span>Installed on Phone</span>
-              </>
-            ) : (
-              <>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {mobileAssetUrl ? (
+              <a
+                href={mobileAssetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-[#06110C] transition-colors hover:bg-emerald-400 whitespace-nowrap shrink-0 min-h-[46px]"
+              >
                 <Download className="h-4 w-4" aria-hidden="true" />
-                <span>Install for {MOBILE_LABELS[mobileOS]}</span>
-              </>
+                <span>Download Mobile (GitHub)</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled={isInstalled && (isAndroid || isIOS)}
+                onClick={handleMobileAction}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-[#06110C] transition-colors hover:bg-emerald-400 disabled:opacity-70 cursor-pointer whitespace-nowrap shrink-0 min-h-[46px]"
+              >
+                {isInstalled && (isAndroid || isIOS) ? (
+                  <>
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                    <span>Installed on Phone</span>
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    <span>Download Mobile ({MOBILE_LABELS[mobileOS]})</span>
+                  </>
+                )}
+              </button>
             )}
-          </button>
+          </div>
         </div>
       </div>
 
-      {/* Clean Visual Install Sheet (Zero JSON / Notepad jargon) */}
+      {/* Info Modal when GitHub repo not yet linked */}
       {guideTarget &&
         typeof document !== 'undefined' &&
         createPortal(
@@ -242,14 +346,14 @@ export function DownloadSection() {
             onClick={() => setGuideTarget(null)}
           >
             <div
-              className="w-full md:max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl md:rounded-2xl border border-white/10 bg-[#141820] p-6 text-slate-100 shadow-2xl cv-panel-enter"
+              className="w-full md:max-w-md rounded-t-2xl md:rounded-2xl border border-white/10 bg-[#141820] p-6 text-slate-100 shadow-2xl cv-panel-enter"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <img
                     src="/pwa-192x192.png"
-                    alt="CubeVolt app icon"
+                    alt="Skivolt Launcher app icon"
                     className="h-11 w-11 rounded-xl shrink-0"
                   />
                   <div>
@@ -259,120 +363,45 @@ export function DownloadSection() {
                         : MOBILE_LABELS[guideTarget.os]}
                     </p>
                     <h2 id="download-guide-title" className="text-lg font-bold text-white">
-                      Install CubeVolt App
+                      Download via GitHub
                     </h2>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setGuideTarget(null)}
-                  aria-label="Close install sheet"
+                  aria-label="Close download sheet"
                   className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-white cursor-pointer"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>
               </div>
 
-              {guideTarget.kind === 'desktop' ? (
-                <div className="mt-5 space-y-4">
-                  <ol className="space-y-3 text-sm text-slate-300">
-                    <li className="flex items-start gap-3">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/[0.08] text-xs font-bold text-white shrink-0 mt-0.5">
-                        1
-                      </span>
-                      <span>
-                        Copy the link below and open it in{' '}
-                        <strong className="text-white">
-                          {guideTarget.os === 'macos' ? 'Chrome, Edge, or Safari' : 'Chrome or Edge'}
-                        </strong>{' '}
-                        in its own tab.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/[0.08] text-xs font-bold text-white shrink-0 mt-0.5">
-                        2
-                      </span>
-                      <span>
-                        {guideTarget.os === 'macos' ? (
-                          <>Click the <strong className="text-white">Install</strong> icon in the address bar (or Safari <strong className="text-white">File → Add to Dock</strong>).</>
-                        ) : (
-                          <>Click the <strong className="text-white">Install CubeVolt</strong> icon on the right side of the address bar.</>
-                        )}
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-300 shrink-0 mt-0.5">
-                        3
-                      </span>
-                      <span>
-                        CubeVolt installs directly to your{' '}
-                        <strong className="text-white">
-                          {guideTarget.os === 'windows' ? 'Start Menu & Desktop' : guideTarget.os === 'macos' ? 'Dock & Applications' : 'App Launcher'}
-                        </strong>{' '}
-                        with its own icon.
-                      </span>
-                    </li>
-                  </ol>
-                </div>
-              ) : (
-                <div className="mt-5 space-y-5">
-                  {/* Scannable QR Code for instant phone install from PC */}
-                  {qrDataUrl && (
-                    <div className="flex items-center gap-4 rounded-xl border border-white/[0.08] bg-[#0C0F14] p-3.5">
-                      <img
-                        src={qrDataUrl}
-                        alt="QR code to open CubeVolt on your phone"
-                        className="h-24 w-24 rounded-lg bg-white p-1 shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-white">Scan with your phone</p>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                          Point your camera at the code to open CubeVolt right on your{' '}
-                          {guideTarget.os === 'ios' ? 'iPhone' : 'Android phone'}.
-                        </p>
-                      </div>
-                    </div>
-                  )}
+              <div className="mt-4 space-y-3 text-sm text-slate-300">
+                <p>
+                  {isPrivatePreviewUrl
+                    ? 'The private AI Studio preview link returns a 403 error if opened outside your session.'
+                    : 'Link your GitHub repo so both Desktop and Mobile download directly without any login errors.'}
+                </p>
+                <ol className="list-decimal list-inside space-y-1.5 text-xs md:text-sm text-slate-300">
+                  <li>Click the <strong className="text-white">GitHub</strong> button in chat to push Skivolt Launcher to your repo.</li>
+                  <li>GitHub Actions automatically builds <code className="text-emerald-300">Skivolt-Launcher-Desktop.zip</code> and <code className="text-emerald-300">Skivolt-Launcher-Mobile.zip</code>.</li>
+                  <li>Paste your repo URL (e.g. <code className="text-slate-200">you/skivolt-launcher</code>) in the <strong className="text-white">GitHub Repo</strong> bar above.</li>
+                </ol>
+              </div>
 
-                  {guideTarget.os === 'android' ? (
-                    <ol className="space-y-3 text-sm text-slate-300">
-                      <li className="flex items-start gap-3">
-                        <MoreVertical className="h-4 w-4 text-emerald-400 shrink-0 mt-1" aria-hidden="true" />
-                        <span>Tap the <strong className="text-white">three-dot menu</strong> in Chrome, Edge, or Brave.</span>
-                      </li>
-                      <li className="flex items-start gap-3">
-                        <Download className="h-4 w-4 text-emerald-400 shrink-0 mt-1" aria-hidden="true" />
-                        <span>Tap <strong className="text-white">Install app</strong> (or <strong className="text-white">Add to Home screen</strong>).</span>
-                      </li>
-                    </ol>
-                  ) : (
-                    <ol className="space-y-3 text-sm text-slate-300">
-                      <li className="flex items-start gap-3">
-                        <Share className="h-4 w-4 text-emerald-400 shrink-0 mt-1" aria-hidden="true" />
-                        <span>In Safari, tap the <strong className="text-white">Share</strong> icon at the bottom.</span>
-                      </li>
-                      <li className="flex items-start gap-3">
-                        <PlusSquare className="h-4 w-4 text-emerald-400 shrink-0 mt-1" aria-hidden="true" />
-                        <span>Scroll down and tap <strong className="text-white">Add to Home Screen</strong>.</span>
-                      </li>
-                    </ol>
-                  )}
-                </div>
-              )}
-
-              {/* Copy direct app link */}
-              {appUrl && (
-                <div className="mt-5 flex items-center gap-2 rounded-xl border border-white/[0.1] bg-[#0C0F14] px-3 py-2.5">
+              {releasesUrl && (
+                <div className="mt-4 flex items-center gap-2 rounded-xl border border-white/[0.1] bg-[#0C0F14] px-3 py-2.5">
                   <span className="flex-1 truncate font-mono text-xs text-slate-300">
-                    {appUrl}
+                    {releasesUrl}
                   </span>
                   <button
                     type="button"
-                    onClick={handleCopyUrl}
+                    onClick={() => handleCopyLink(releasesUrl)}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 cursor-pointer shrink-0"
                   >
                     {copiedUrl ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                    <span>{copiedUrl ? 'Copied' : 'Copy Link'}</span>
+                    <span>{copiedUrl ? 'Copied' : 'Copy'}</span>
                   </button>
                 </div>
               )}
@@ -382,7 +411,7 @@ export function DownloadSection() {
                 onClick={() => setGuideTarget(null)}
                 className="mt-5 w-full rounded-xl bg-emerald-500 py-2.5 text-sm font-bold text-[#06110C] hover:bg-emerald-400 transition-colors cursor-pointer min-h-[44px]"
               >
-                Done
+                Got it
               </button>
             </div>
           </div>,

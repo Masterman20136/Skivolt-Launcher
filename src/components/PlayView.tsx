@@ -317,7 +317,7 @@ export function PlayView({
                 Add Mods Without Leaving
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                Search performance, visual, and quality-of-life mods straight inside CubeVolt. Keep normal vanilla clean while toggling optional mods per launch.
+                Search performance, visual, and quality-of-life mods straight inside Skivolt Launcher. Keep normal vanilla clean while toggling optional mods per launch.
               </p>
             </div>
 

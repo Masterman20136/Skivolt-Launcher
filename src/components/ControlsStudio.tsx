@@ -243,7 +243,7 @@ export function ControlsStudio({
   };
 
   const handleExport = () => {
-    downloadJsonFile(activeProfile, createDownloadFilename('cubevolt-controls', activeProfile.name));
+    downloadJsonFile(activeProfile, createDownloadFilename('skivolt-controls', activeProfile.name));
   };
 
   const handleImportFile = (e: ChangeEvent<HTMLInputElement>) => {
@@ -256,7 +256,7 @@ export function ControlsStudio({
         const parsed = JSON.parse(String(reader.result));
         const validated = validateImportedProfile(parsed);
         if (!validated) {
-          setImportError('Invalid layout JSON file. Expected CubeVolt button profile format.');
+          setImportError('Invalid layout JSON file. Expected Skivolt Launcher button profile format.');
           return;
         }
         onImportProfile(validated);

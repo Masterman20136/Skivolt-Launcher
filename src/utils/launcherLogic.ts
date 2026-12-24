@@ -474,7 +474,7 @@ export function buildProfileExport(params: {
   const { version, settings, controlProfile, mods } = params;
   const activeMods = (mods ?? []).filter((m) => m.enabled);
   return {
-    launcher: 'CubeVolt',
+    launcher: 'Skivolt Launcher',
     schemaVersion: 1,
     exportedAt: new Date().toISOString(),
     profile: {

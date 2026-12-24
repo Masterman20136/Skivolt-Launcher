@@ -106,7 +106,7 @@ export function ModsView({
   const handleExportModPack = () => {
     downloadJsonFile(
       {
-        launcher: 'CubeVolt',
+        launcher: 'Skivolt Launcher',
         schemaVersion: 1,
         targetVersion: activeVersionLabel,
         exportedAt: new Date().toISOString(),
@@ -118,7 +118,7 @@ export function ModsView({
           targetVersion: m.targetVersion,
         })),
       },
-      createDownloadFilename('cubevolt-mods', activeVersionLabel)
+      createDownloadFilename('skivolt-mods', activeVersionLabel)
     );
   };
 
@@ -131,7 +131,7 @@ export function ModsView({
             Built-in Mods
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm text-slate-400">
-            Browse and add mods directly inside CubeVolt without visiting external sites. Your normal vanilla downloads stay clean until you turn mods on here.
+            Browse and add mods directly inside Skivolt Launcher without visiting external sites. Your normal vanilla downloads stay clean until you turn mods on here.
           </p>
         </div>
 

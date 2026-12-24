@@ -31,7 +31,7 @@ export function SettingsView({
   const handleBackup = () => {
     downloadJsonFile(
       {
-        launcher: 'CubeVolt',
+        launcher: 'Skivolt Launcher',
         schemaVersion: 1,
         exportedAt: new Date().toISOString(),
         settings,
@@ -39,7 +39,7 @@ export function SettingsView({
         installedMods,
         controlProfiles,
       },
-      createDownloadFilename('cubevolt-backup', new Date().toISOString().slice(0, 10))
+      createDownloadFilename('skivolt-backup', new Date().toISOString().slice(0, 10))
     );
   };
 
@@ -79,7 +79,7 @@ export function SettingsView({
               className="h-11 w-full max-w-xs rounded-lg border border-white/[0.12] bg-[#0C0F14] px-3.5 text-sm font-medium text-white focus:border-emerald-500 focus:outline-none"
             />
             <p className="text-xs text-slate-500">
-              Stored locally in CubeVolt for quick offline launch profiles.
+              Stored locally in Skivolt Launcher for quick offline launch profiles.
             </p>
           </div>
         </div>

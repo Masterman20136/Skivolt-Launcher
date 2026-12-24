@@ -1,0 +1,115 @@
+name: Build and Release Skivolt Launcher
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: skivolt-launcher-release
+  cancel-in-progress: false
+
+jobs:
+  build-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check & run unit tests
+        run: |
+          npm run lint
+          npx --yes tsx --test src/utils/launcherLogic.test.ts
+
+      - name: Build production web app
+        run: npm run build
+
+      - name: Package Desktop & Mobile release archives
+        run: |
+          mkdir -p release-assets
+          cp -r dist Skivolt-Launcher-Desktop
+          cat <<'EOF' > Skivolt-Launcher-Desktop/START-WINDOWS.bat
+          @echo off
+          cd /d "%~dp0"
+          echo Starting Skivolt Launcher...
+          where node >nul 2>nul
+          if %errorlevel%==0 (
+            start "" "http://localhost:4173"
+            npx --yes serve -s . -l 4173
+          ) else (
+            where python >nul 2>nul
+            if %errorlevel%==0 (
+              start "" "http://localhost:4173"
+              python -m http.server 4173
+            ) else (
+              echo Please install Node.js or Python, or open the GitHub Pages link for one-click install.
+              pause
+            )
+          )
+          EOF
+          cat <<'EOF' > Skivolt-Launcher-Desktop/HOW-TO-OPEN.txt
+          Skivolt Launcher Desktop Package
+          --------------------------------
+          1. Extract this zip folder.
+          2. Windows: double-click START-WINDOWS.bat (requires Node.js or Python).
+          3. Best option: open the repository's GitHub Pages URL in Chrome or Edge and click Install Skivolt Launcher in the address bar.
+          EOF
+          zip -r release-assets/Skivolt-Launcher-Desktop.zip Skivolt-Launcher-Desktop
+          cp -r dist Skivolt-Launcher-Mobile
+          cat <<'EOF' > Skivolt-Launcher-Mobile/HOW-TO-INSTALL.txt
+          Skivolt Launcher Mobile Package
+          -------------------------------
+          Open the repository's GitHub Pages URL on your phone:
+          - Android (Chrome / Edge / Brave): Menu -> Install app / Add to Home screen
+          - iPhone / iPad (Safari): Share -> Add to Home Screen
+          EOF
+          zip -r release-assets/Skivolt-Launcher-Mobile.zip Skivolt-Launcher-Mobile
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Publish GitHub Release (Desktop + Mobile)
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.{0}', github.run_number) }}
+          name: Skivolt Launcher ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.{0}', github.run_number) }}
+          make_latest: "true"
+          body: |
+            ## Downloads
+            - **Desktop App (Windows / macOS / Linux):** `Skivolt-Launcher-Desktop.zip`
+            - **Mobile App (Android / iOS):** `Skivolt-Launcher-Mobile.zip`
+
+            You can also install Skivolt Launcher directly from the repository's GitHub Pages link without any `403` errors.
+          files: |
+            release-assets/Skivolt-Launcher-Desktop.zip
+            release-assets/Skivolt-Launcher-Mobile.zip
+
+  deploy-pages:
+    needs: build-and-package
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

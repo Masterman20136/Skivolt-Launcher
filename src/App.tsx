@@ -411,7 +411,7 @@ export default function App() {
 
       <footer className="hidden md:block border-t border-white/[0.06] py-6">
         <div className="mx-auto flex max-w-[1280px] items-center justify-between px-8 text-xs text-slate-500">
-          <span>CubeVolt Launcher · Built for clean vanilla & custom controls across Android and PC.</span>
+          <span>Skivolt Launcher · Built for clean vanilla & custom controls across Android and PC.</span>
           <span>Not affiliated with Mojang AB or Microsoft.</span>
         </div>
       </footer>

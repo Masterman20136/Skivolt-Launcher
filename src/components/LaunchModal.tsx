@@ -170,7 +170,7 @@ export function LaunchModal({
               <ol className="list-decimal list-inside space-y-1.5">
                 <li>Open your Android Minecraft Java launcher and sign in.</li>
                 <li>Select clean vanilla <strong className="text-white">{version.id}</strong> with <strong className="text-white">{settings.ramGb} GB RAM</strong> (no Forge needed).</li>
-                <li>Use <strong className="text-white">CubeVolt Controls</strong> to plan your exact touch button layout.</li>
+                <li>Use <strong className="text-white">Skivolt Launcher Controls</strong> to plan your exact touch button layout.</li>
               </ol>
             </div>
           )}

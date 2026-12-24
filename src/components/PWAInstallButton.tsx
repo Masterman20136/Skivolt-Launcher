@@ -22,7 +22,7 @@ export function PWAInstallButton({ variant = 'button' }: PWAInstallButtonProps) 
             </div>
             <div>
               <p className="text-sm font-semibold text-white">Installed on Device</p>
-              <p className="text-xs text-slate-400">CubeVolt is running as a standalone app.</p>
+              <p className="text-xs text-slate-400">Skivolt Launcher is running as a standalone app.</p>
             </div>
           </div>
         </section>
@@ -50,7 +50,7 @@ export function PWAInstallButton({ variant = 'button' }: PWAInstallButtonProps) 
             <div>
               <h2 className="text-base font-bold text-white">Install on Phone or Laptop</h2>
               <p className="mt-1 text-xs md:text-sm text-slate-400">
-                Add CubeVolt to your Android, iPhone, or desktop home screen so it opens full-screen like a native app with offline access.
+                Add Skivolt Launcher to your Android, iPhone, or desktop home screen so it opens full-screen like a native app with offline access.
               </p>
             </div>
           </div>
@@ -91,7 +91,7 @@ export function PWAInstallButton({ variant = 'button' }: PWAInstallButtonProps) 
             >
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs font-medium text-emerald-400">Install CubeVolt</p>
+                  <p className="text-xs font-medium text-emerald-400">Install Skivolt Launcher</p>
                   <h2 id="install-guide-title" className="mt-1 text-xl font-bold text-white">
                     {isIOS
                       ? 'Add to iPhone / iPad'
@@ -114,7 +114,7 @@ export function PWAInstallButton({ variant = 'button' }: PWAInstallButtonProps) 
                 <div className="space-y-1.5">
                   <p className="font-semibold text-white">Android (Chrome / Edge / Brave)</p>
                   <ol className="list-decimal list-inside space-y-1 text-xs md:text-sm text-slate-300">
-                    <li>Open CubeVolt in Chrome on your phone.</li>
+                    <li>Open Skivolt Launcher in Chrome on your phone.</li>
                     <li>Tap the three-dot menu in the top right corner.</li>
                     <li>Tap <strong className="text-white">Install app</strong> or <strong className="text-white">Add to Home screen</strong>.</li>
                   </ol>
@@ -123,7 +123,7 @@ export function PWAInstallButton({ variant = 'button' }: PWAInstallButtonProps) 
                 <div className="space-y-1.5 border-t border-white/[0.07] pt-3">
                   <p className="font-semibold text-white">iPhone / iPad (Safari)</p>
                   <ol className="list-decimal list-inside space-y-1 text-xs md:text-sm text-slate-300">
-                    <li>Open CubeVolt in Safari.</li>
+                    <li>Open Skivolt Launcher in Safari.</li>
                     <li>Tap the <strong className="text-white">Share</strong> icon at the bottom.</li>
                     <li>Scroll down and tap <strong className="text-white">Add to Home Screen</strong>.</li>
                   </ol>
@@ -131,7 +131,7 @@ export function PWAInstallButton({ variant = 'button' }: PWAInstallButtonProps) 
               </div>
 
               <p className="mt-4 text-xs leading-relaxed text-slate-400">
-                Note: This installs CubeVolt as a fast full-screen launcher companion (saved versions, mods, and custom button studio work offline). It is a web app, not an Android APK that directly runs Minecraft Java on-device.
+                Note: This installs Skivolt Launcher as a fast full-screen launcher companion (saved versions, mods, and custom button studio work offline). It is a web app, not an Android APK that directly runs Minecraft Java on-device.
               </p>
 
               <button
