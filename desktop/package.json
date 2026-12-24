@@ -1,0 +1,48 @@
+{
+  "name": "skivolt-launcher-desktop",
+  "productName": "Skivolt Launcher",
+  "version": "1.0.0",
+  "description": "Skivolt Launcher — Cross-Platform Minecraft Launcher",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --publish never"
+  },
+  "build": {
+    "appId": "com.skivolt.launcher",
+    "productName": "Skivolt Launcher",
+    "directories": {
+      "output": "out",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "app/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "forceCodeSigning": false,
+      "artifactName": "Skivolt-Launcher-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Skivolt Launcher"
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  }
+}

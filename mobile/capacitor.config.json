@@ -1,0 +1,13 @@
+{
+  "appId": "com.skivolt.launcher",
+  "appName": "Skivolt Launcher",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

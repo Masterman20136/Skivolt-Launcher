@@ -63,8 +63,8 @@ export function DownloadSection() {
   const [copiedUrl, setCopiedUrl] = useState(false);
 
   const releasesUrl = savedRepoUrl ? `${savedRepoUrl}/releases/latest` : null;
-  const desktopAssetUrl = savedRepoUrl ? `${savedRepoUrl}/releases/latest/download/Skivolt-Launcher-Desktop.zip` : null;
-  const mobileAssetUrl = savedRepoUrl ? `${savedRepoUrl}/releases/latest/download/Skivolt-Launcher-Mobile.zip` : null;
+  const desktopAssetUrl = savedRepoUrl ? `${savedRepoUrl}/releases/latest/download/Skivolt-Launcher-Setup.exe` : null;
+  const mobileAssetUrl = savedRepoUrl ? `${savedRepoUrl}/releases/latest/download/Skivolt-Launcher.apk` : null;
 
   const isPrivatePreviewUrl =
     typeof window !== 'undefined' && window.location.hostname.includes('ais-dev-');
@@ -214,7 +214,7 @@ export function DownloadSection() {
             <div className="min-w-0">
               <h3 className="text-base font-bold text-white">Desktop App</h3>
               <p className="mt-0.5 text-xs md:text-sm text-slate-400">
-                Windows, macOS &amp; Linux · Direct GitHub Releases download (<code className="text-slate-300">Skivolt-Launcher-Desktop.zip</code>).
+                Windows desktop app installer (<code className="text-slate-300">Skivolt-Launcher-Setup.exe</code>) built via GitHub Releases.
               </p>
               <div className="mt-3 inline-flex rounded-lg bg-[#0C0F14] p-0.5 border border-white/[0.07]" role="group" aria-label="Choose desktop system">
                 {(['windows', 'macos', 'linux'] as DesktopOS[]).map((os) => (
@@ -278,7 +278,7 @@ export function DownloadSection() {
             <div className="min-w-0">
               <h3 className="text-base font-bold text-white">Mobile App</h3>
               <p className="mt-0.5 text-xs md:text-sm text-slate-400">
-                Android &amp; iPhone · Direct GitHub Releases download (<code className="text-slate-300">Skivolt-Launcher-Mobile.zip</code>).
+                Android app installer (<code className="text-slate-300">Skivolt-Launcher.apk</code>) built via GitHub Releases.
               </p>
               <div className="mt-3 inline-flex rounded-lg bg-[#0C0F14] p-0.5 border border-white/[0.07]" role="group" aria-label="Choose mobile system">
                 {(['android', 'ios'] as MobileOS[]).map((os) => (
@@ -385,7 +385,7 @@ export function DownloadSection() {
                 </p>
                 <ol className="list-decimal list-inside space-y-1.5 text-xs md:text-sm text-slate-300">
                   <li>Click the <strong className="text-white">GitHub</strong> button in chat to push Skivolt Launcher to your repo.</li>
-                  <li>GitHub Actions automatically builds <code className="text-emerald-300">Skivolt-Launcher-Desktop.zip</code> and <code className="text-emerald-300">Skivolt-Launcher-Mobile.zip</code>.</li>
+                  <li>GitHub Actions automatically builds <code className="text-emerald-300">Skivolt-Launcher-Setup.exe</code> and <code className="text-emerald-300">Skivolt-Launcher.apk</code>.</li>
                   <li>Paste your repo URL (e.g. <code className="text-slate-200">you/skivolt-launcher</code>) in the <strong className="text-white">GitHub Repo</strong> bar above.</li>
                 </ol>
               </div>

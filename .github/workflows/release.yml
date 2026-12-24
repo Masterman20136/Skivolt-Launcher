@@ -1,4 +1,4 @@
-name: Build and Release Skivolt Launcher
+name: Build Skivolt Launcher Apps (EXE & APK)
 
 on:
   push:
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-package:
+  build-web:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -38,67 +38,16 @@ jobs:
           bun run lint
           ./node_modules/.bin/tsx --test src/utils/launcherLogic.test.ts
 
-      - name: Build production web app
-        run: bun run build
-
-      - name: Package Desktop & Mobile release archives
+      - name: Build production web bundle
         run: |
-          command -v zip >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y zip)
-          mkdir -p release-assets
-          cp -r dist Skivolt-Launcher-Desktop
-          cat <<'EOF' > Skivolt-Launcher-Desktop/START-WINDOWS.bat
-          @echo off
-          cd /d "%~dp0"
-          echo Starting Skivolt Launcher...
-          where node >nul 2>nul
-          if %errorlevel%==0 (
-            start "" "http://localhost:4173"
-            npx --yes serve -s . -l 4173
-          ) else (
-            where python >nul 2>nul
-            if %errorlevel%==0 (
-              start "" "http://localhost:4173"
-              python -m http.server 4173
-            ) else (
-              echo Please install Node.js or Python, or open the GitHub Pages link for one-click install.
-              pause
-            )
-          )
-          EOF
-          cat <<'EOF' > Skivolt-Launcher-Desktop/HOW-TO-OPEN.txt
-          Skivolt Launcher Desktop Package
-          --------------------------------
-          1. Extract this zip folder.
-          2. Windows: double-click START-WINDOWS.bat (requires Node.js or Python).
-          3. Best option: open the repository's GitHub Pages URL in Chrome or Edge and click Install Skivolt Launcher in the address bar.
-          EOF
-          zip -r release-assets/Skivolt-Launcher-Desktop.zip Skivolt-Launcher-Desktop
-          cp -r dist Skivolt-Launcher-Mobile
-          cat <<'EOF' > Skivolt-Launcher-Mobile/HOW-TO-INSTALL.txt
-          Skivolt Launcher Mobile Package
-          -------------------------------
-          Open the repository's GitHub Pages URL on your phone:
-          - Android (Chrome / Edge / Brave): Menu -> Install app / Add to Home screen
-          - iPhone / iPad (Safari): Share -> Add to Home Screen
-          EOF
-          zip -r release-assets/Skivolt-Launcher-Mobile.zip Skivolt-Launcher-Mobile
+          bun run build
+          rm -rf dist/assets/aistudio
 
-      - name: Publish GitHub Release (Desktop + Mobile)
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-        uses: softprops/action-gh-release@v2
+      - name: Upload web bundle artifact
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.{0}', github.run_number) }}
-          name: Skivolt Launcher ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.{0}', github.run_number) }}
-          make_latest: "true"
-          body: |
-            ## Downloads
-            - **Desktop App (Windows / macOS / Linux):** `Skivolt-Launcher-Desktop.zip`
-            - **Mobile App (Android / iOS):** `Skivolt-Launcher-Mobile.zip`
-
-            You can also install Skivolt Launcher directly from the repository's GitHub Pages link without any `403` errors.
-          files: |
-            release-assets/Skivolt-Launcher-Desktop.zip
-            release-assets/Skivolt-Launcher-Mobile.zip
+          name: web-dist
+          path: dist
 
       - name: Upload GitHub Pages artifact
         continue-on-error: true
@@ -106,8 +55,137 @@ jobs:
         with:
           path: dist
 
+  build-desktop-windows:
+    needs: build-web
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download built web bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: desktop/app
+
+      - name: Copy app icon
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path desktop/build | Out-Null
+          Copy-Item public/pwa-512x512.png desktop/build/icon.png -Force
+
+      - name: Install Electron builder dependencies
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+
+      - name: Build Windows installer (.exe)
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run dist:win
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-exe
+          path: desktop/out/Skivolt-Launcher-Setup.exe
+
+  build-mobile-android:
+    needs: build-web
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Download built web bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: mobile/www
+
+      - name: Initialize Capacitor Android project
+        working-directory: mobile
+        run: |
+          npm init -y
+          npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npx cap add android
+          python3 - <<'PY'
+          import os, shutil
+          src_icon = "../public/pwa-512x512.png"
+          res_dir = "android/app/src/main/res"
+          if os.path.exists(src_icon) and os.path.isdir(res_dir):
+              for root, _, files in os.walk(res_dir):
+                  if os.path.basename(root).startswith("mipmap-"):
+                      for f in files:
+                          if f.startswith("ic_launcher") and f.endswith(".png"):
+                              shutil.copy2(src_icon, os.path.join(root, f))
+          PY
+          npx cap sync android
+
+      - name: Build Android APK
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../Skivolt-Launcher.apk
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-apk
+          path: mobile/Skivolt-Launcher.apk
+
+  publish-release:
+    needs: [build-desktop-windows, build-mobile-android]
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows EXE
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-exe
+          path: release-assets
+
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: mobile-apk
+          path: release-assets
+
+      - name: Publish GitHub Release (EXE + APK)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.{0}', github.run_number) }}
+          name: Skivolt Launcher ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.{0}', github.run_number) }}
+          make_latest: "true"
+          body: |
+            ## Skivolt Launcher App Downloads
+            - **Windows Desktop App:** `Skivolt-Launcher-Setup.exe`
+            - **Android Mobile App:** `Skivolt-Launcher.apk`
+
+            No zip extraction and no `.bat` scripts required — download and install directly.
+          files: |
+            release-assets/Skivolt-Launcher-Setup.exe
+            release-assets/Skivolt-Launcher.apk
+
   deploy-pages:
-    needs: build-and-package
+    needs: build-web
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
