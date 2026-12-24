@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Full-bleed solid background for Android maskable safe zone -->
+  <rect width="512" height="512" fill="#0C0F14" />
+  <!-- Isometric Voxel Cube centered within safe 68% circle -->
+  <g transform="translate(256, 256) scale(0.76)">
+    <polygon points="0,-138 124,-66 0,6 -124,-66" fill="#34D399" />
+    <polygon points="-124,-66 0,6 0,142 -124,70" fill="#10B981" />
+    <polygon points="124,-66 0,6 0,142 124,70" fill="#047857" />
+    <polygon points="0,-96 76,-52 0,-8 -76,-52" fill="#6EE7B7" opacity="0.45" />
+    <path d="M18 -18 L-16 40 L8 40 L-10 88 L30 22 L6 22 Z" fill="#06110C" />
+  </g>
+</svg>

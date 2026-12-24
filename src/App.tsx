@@ -1,0 +1,445 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CheckCircle2 } from 'lucide-react';
+import { ControlsStudio } from './components/ControlsStudio';
+import { DownloadSection } from './components/DownloadSection';
+import { LaunchModal } from './components/LaunchModal';
+import { ModsView } from './components/ModsView';
+import { PlayView } from './components/PlayView';
+import { OfflineIndicator } from './components/PWAInstallButton';
+import { SettingsView } from './components/SettingsView';
+import { TopBar } from './components/TopBar';
+import { VersionsView } from './components/VersionsView';
+import { FALLBACK_LATEST_RELEASE, FALLBACK_LATEST_SNAPSHOT, FALLBACK_VERSIONS } from './data/fallbackData';
+import type {
+  ControlDevice,
+  ControlProfile,
+  DownloadTask,
+  InstalledMod,
+  InstalledVersion,
+  LauncherSettings,
+  MinecraftVersion,
+  ModItem,
+  NavTab,
+  PlatformMode,
+  VersionDetailResponse,
+  VersionManifestResponse,
+} from './types';
+import {
+  createDefaultButtons,
+  createDefaultProfiles,
+  toggleModEnabled,
+  toggleModInstalled,
+} from './utils/launcherLogic';
+import {
+  clearAllLauncherStorage,
+  DEFAULT_SETTINGS,
+  loadControlProfiles,
+  loadInstalledMods,
+  loadInstalledVersions,
+  loadSettings,
+  saveControlProfiles,
+  saveInstalledMods,
+  saveInstalledVersions,
+  saveSettings,
+} from './utils/storage';
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState<NavTab>('play');
+  const [settings, setSettings] = useState<LauncherSettings>(() => loadSettings());
+  const [installedVersions, setInstalledVersions] = useState<InstalledVersion[]>(() =>
+    loadInstalledVersions()
+  );
+  const [installedMods, setInstalledMods] = useState<InstalledMod[]>(() => loadInstalledMods());
+  const [controlProfiles, setControlProfiles] = useState<ControlProfile[]>(() =>
+    loadControlProfiles()
+  );
+
+  const [versions, setVersions] = useState<MinecraftVersion[]>(FALLBACK_VERSIONS);
+  const [latestRelease, setLatestRelease] = useState<string>(FALLBACK_LATEST_RELEASE);
+  const [latestSnapshot, setLatestSnapshot] = useState<string>(FALLBACK_LATEST_SNAPSHOT);
+  const [manifestSource, setManifestSource] = useState<VersionManifestResponse['source']>('fallback');
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  const [downloadTask, setDownloadTask] = useState<DownloadTask | null>(null);
+  const [launchModalVersion, setLaunchModalVersion] = useState<InstalledVersion | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const downloadTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 2800);
+  }, []);
+
+  // Persist local state smoothly
+  useEffect(() => {
+    saveSettings(settings);
+  }, [settings]);
+
+  useEffect(() => {
+    saveInstalledVersions(installedVersions);
+  }, [installedVersions]);
+
+  useEffect(() => {
+    saveInstalledMods(installedMods);
+  }, [installedMods]);
+
+  useEffect(() => {
+    saveControlProfiles(controlProfiles);
+  }, [controlProfiles]);
+
+  useEffect(() => {
+    return () => {
+      if (downloadTimerRef.current) window.clearInterval(downloadTimerRef.current);
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const syncManifest = useCallback(
+    async (notify = false) => {
+      setIsSyncing(true);
+      try {
+        const res = await fetch('/api/minecraft/versions');
+        if (!res.ok) throw new Error('Manifest unavailable');
+        const data = (await res.json()) as VersionManifestResponse;
+        setVersions(data.versions);
+        setLatestRelease(data.latest.release);
+        setLatestSnapshot(data.latest.snapshot);
+        setManifestSource(data.source);
+
+        setSettings((prev) => {
+          if (!prev.selectedVersionId || prev.autoUpdateLatest) {
+            return { ...prev, selectedVersionId: data.latest.release };
+          }
+          return prev;
+        });
+
+        if (notify) {
+          showToast(`Synced — Latest release is Minecraft ${data.latest.release}`);
+        }
+      } catch {
+        if (notify) {
+          showToast('Using built-in catalog while offline');
+        }
+      } finally {
+        setIsSyncing(false);
+      }
+    },
+    [showToast]
+  );
+
+  useEffect(() => {
+    syncManifest(false);
+  }, [syncManifest]);
+
+  const handleUpdateSettings = (patch: Partial<LauncherSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleDownloadOrPlay = async (versionId: string) => {
+    const existing = installedVersions.find((v) => v.id === versionId);
+    if (existing) {
+      const updated = {
+        ...existing,
+        playCount: existing.playCount + 1,
+        lastPlayedAt: new Date().toISOString(),
+      };
+      setInstalledVersions((prev) => prev.map((v) => (v.id === versionId ? updated : v)));
+      setSettings((prev) => ({ ...prev, selectedVersionId: versionId }));
+      setLaunchModalVersion(updated);
+      return;
+    }
+
+    if (downloadTask) return;
+
+    const totalBytesFallback = 26_843_545;
+    setDownloadTask({
+      versionId,
+      progress: 8,
+      stage: 'manifest',
+      speedMb: 0,
+      downloadedBytes: Math.round(totalBytesFallback * 0.08),
+      totalBytes: totalBytesFallback,
+    });
+
+    // Fetch real Mojang metadata for this release in parallel
+    let detail: VersionDetailResponse | null = null;
+    try {
+      const res = await fetch(`/api/minecraft/version/${encodeURIComponent(versionId)}`);
+      if (res.ok) {
+        detail = (await res.json()) as VersionDetailResponse;
+      }
+    } catch {
+      detail = null;
+    }
+
+    const realTotalBytes = detail?.clientDownload.size || totalBytesFallback;
+    const versionMeta = versions.find((v) => v.id === versionId);
+
+    let progress = 16;
+    if (downloadTimerRef.current) window.clearInterval(downloadTimerRef.current);
+
+    downloadTimerRef.current = window.setInterval(() => {
+      progress = Math.min(100, progress + 14);
+      const stage: DownloadTask['stage'] =
+        progress < 42
+          ? 'client'
+          : progress < 78
+          ? 'assets'
+          : progress < 100
+          ? 'verifying'
+          : 'done';
+
+      setDownloadTask({
+        versionId,
+        progress,
+        stage,
+        speedMb: stage === 'done' ? 0 : 18.4,
+        downloadedBytes: Math.round((realTotalBytes * progress) / 100),
+        totalBytes: realTotalBytes,
+      });
+
+      if (progress >= 100) {
+        if (downloadTimerRef.current) {
+          window.clearInterval(downloadTimerRef.current);
+          downloadTimerRef.current = null;
+        }
+
+        const newInstalled: InstalledVersion = {
+          id: versionId,
+          type: versionMeta?.type ?? 'release',
+          installedAt: new Date().toISOString(),
+          sizeBytes: realTotalBytes,
+          javaVersion: detail?.javaVersion ?? 21,
+          clientUrl: detail?.clientDownload.url ?? null,
+          sha1: detail?.clientDownload.sha1 ?? null,
+          releaseTime: detail?.releaseTime ?? versionMeta?.releaseTime ?? new Date().toISOString(),
+          playCount: 0,
+          lastPlayedAt: null,
+        };
+
+        setInstalledVersions((prev) => [newInstalled, ...prev.filter((i) => i.id !== versionId)]);
+        setSettings((prev) => ({ ...prev, selectedVersionId: versionId }));
+        setTimeout(() => {
+          setDownloadTask(null);
+          showToast(`Minecraft ${versionId} (Vanilla) downloaded and ready`);
+        }, 280);
+      }
+    }, 150);
+  };
+
+  const handleRemoveInstalled = (id: string) => {
+    setInstalledVersions((prev) => prev.filter((v) => v.id !== id));
+    showToast(`Removed Minecraft ${id} from library`);
+  };
+
+  const handleToggleInstallMod = (mod: ModItem) => {
+    const target = settings.selectedVersionId || latestRelease;
+    const alreadyAdded = installedMods.some((m) => m.id === mod.id);
+    setInstalledMods((prev) => toggleModInstalled(prev, mod, target));
+    showToast(alreadyAdded ? `Removed ${mod.title}` : `Added ${mod.title} to your mods list`);
+  };
+
+  const handleToggleModEnabled = (modId: string) => {
+    setInstalledMods((prev) => toggleModEnabled(prev, modId));
+  };
+
+  const handleRemoveMod = (modId: string) => {
+    const target = installedMods.find((m) => m.id === modId);
+    setInstalledMods((prev) => prev.filter((m) => m.id !== modId));
+    if (target) showToast(`Removed ${target.title}`);
+  };
+
+  const handleUpdateControlProfile = (updated: ControlProfile) => {
+    setControlProfiles((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+  };
+
+  const handleCreateControlProfile = (name: string, device: ControlDevice) => {
+    const created: ControlProfile = {
+      id: `profile-${Date.now()}`,
+      name,
+      device,
+      updatedAt: new Date().toISOString(),
+      buttons: createDefaultButtons(device),
+    };
+    setControlProfiles((prev) => [...prev, created]);
+    handleUpdateSettings({ activeControlProfileId: created.id });
+    showToast(`Created control profile "${name}"`);
+  };
+
+  const handleDeleteControlProfile = (id: string) => {
+    setControlProfiles((prev) => {
+      if (prev.length <= 1) return prev;
+      const next = prev.filter((p) => p.id !== id);
+      if (settings.activeControlProfileId === id) {
+        handleUpdateSettings({ activeControlProfileId: next[0].id });
+      }
+      return next;
+    });
+    showToast('Deleted control profile');
+  };
+
+  const handleImportControlProfile = (profile: ControlProfile) => {
+    setControlProfiles((prev) => [...prev, profile]);
+    handleUpdateSettings({ activeControlProfileId: profile.id });
+    showToast(`Imported layout "${profile.name}"`);
+  };
+
+  const handleOpenControlsDevice = (device: 'mobile' | 'desktop') => {
+    const matching = controlProfiles.find((p) => p.device === device);
+    if (matching) {
+      handleUpdateSettings({ activeControlProfileId: matching.id });
+    }
+    setActiveTab('controls');
+  };
+
+  const handleResetAll = () => {
+    clearAllLauncherStorage();
+    const freshProfiles = createDefaultProfiles();
+    setSettings({ ...DEFAULT_SETTINGS, selectedVersionId: latestRelease });
+    setInstalledVersions([]);
+    setInstalledMods([]);
+    setControlProfiles(freshProfiles);
+    showToast('Launcher preferences reset to defaults');
+  };
+
+  const activeControlProfile =
+    controlProfiles.find((p) => p.id === settings.activeControlProfileId) ?? controlProfiles[0];
+
+  const handleChangePlatform = (platform: PlatformMode) => {
+    handleUpdateSettings({ platform });
+    if (platform === 'mobile') {
+      const mob = controlProfiles.find((p) => p.device === 'mobile');
+      if (mob) handleUpdateSettings({ platform, activeControlProfileId: mob.id });
+    } else if (platform === 'desktop') {
+      const desk = controlProfiles.find((p) => p.device === 'desktop');
+      if (desk) handleUpdateSettings({ platform, activeControlProfileId: desk.id });
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#0C0F14] text-slate-100 flex flex-col">
+      <TopBar
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onSyncLatest={() => syncManifest(true)}
+        isSyncing={isSyncing}
+        latestVersion={latestRelease}
+      />
+
+      <main className="flex-1 mx-auto w-full max-w-[1280px] px-4 md:px-8 pt-6 md:pt-8 pb-24 md:pb-12">
+        {activeTab === 'play' && (
+          <PlayView
+            latestRelease={latestRelease}
+            selectedVersionId={settings.selectedVersionId || latestRelease}
+            versions={versions}
+            installedVersions={installedVersions}
+            installedMods={installedMods}
+            controlProfile={activeControlProfile}
+            settings={settings}
+            manifestSource={manifestSource}
+            downloadTask={downloadTask}
+            onSelectVersion={(id) =>
+              handleUpdateSettings({ selectedVersionId: id, autoUpdateLatest: id === latestRelease })
+            }
+            onDownloadOrPlay={handleDownloadOrPlay}
+            onChangePlatform={handleChangePlatform}
+            onNavigate={setActiveTab}
+            onOpenControlsDevice={handleOpenControlsDevice}
+          />
+        )}
+
+        {activeTab === 'versions' && (
+          <VersionsView
+            versions={versions}
+            latestRelease={latestRelease}
+            latestSnapshot={latestSnapshot}
+            installedVersions={installedVersions}
+            selectedVersionId={settings.selectedVersionId || latestRelease}
+            settings={settings}
+            manifestSource={manifestSource}
+            isSyncing={isSyncing}
+            downloadTask={downloadTask}
+            onSyncLatest={() => syncManifest(true)}
+            onToggleSnapshots={(showSnapshots) => handleUpdateSettings({ showSnapshots })}
+            onSelectVersion={(id) =>
+              handleUpdateSettings({ selectedVersionId: id, autoUpdateLatest: id === latestRelease })
+            }
+            onDownloadOrPlay={handleDownloadOrPlay}
+            onRemoveInstalled={handleRemoveInstalled}
+          />
+        )}
+
+        {activeTab === 'mods' && (
+          <ModsView
+            installedMods={installedMods}
+            latestRelease={latestRelease}
+            settings={settings}
+            onToggleInstallMod={handleToggleInstallMod}
+            onToggleModEnabled={handleToggleModEnabled}
+            onRemoveMod={handleRemoveMod}
+          />
+        )}
+
+        {activeTab === 'controls' && (
+          <ControlsStudio
+            profiles={controlProfiles}
+            activeProfileId={activeControlProfile.id}
+            onSelectProfile={(id) => handleUpdateSettings({ activeControlProfileId: id })}
+            onUpdateProfile={handleUpdateControlProfile}
+            onCreateProfile={handleCreateControlProfile}
+            onDeleteProfile={handleDeleteControlProfile}
+            onImportProfile={handleImportControlProfile}
+          />
+        )}
+
+        {activeTab === 'settings' && (
+          <SettingsView
+            settings={settings}
+            installedVersions={installedVersions}
+            installedMods={installedMods}
+            controlProfiles={controlProfiles}
+            onUpdateSettings={handleUpdateSettings}
+            onResetAll={handleResetAll}
+          />
+        )}
+
+        <DownloadSection />
+      </main>
+
+      <footer className="hidden md:block border-t border-white/[0.06] py-6">
+        <div className="mx-auto flex max-w-[1280px] items-center justify-between px-8 text-xs text-slate-500">
+          <span>CubeVolt Launcher · Built for clean vanilla & custom controls across Android and PC.</span>
+          <span>Not affiliated with Mojang AB or Microsoft.</span>
+        </div>
+      </footer>
+
+      {launchModalVersion && (
+        <LaunchModal
+          version={launchModalVersion}
+          settings={settings}
+          controlProfile={activeControlProfile}
+          enabledMods={installedMods.filter((m) => m.enabled)}
+          onClose={() => setLaunchModalVersion(null)}
+          onOpenControls={() => setActiveTab('controls')}
+        />
+      )}
+
+      <OfflineIndicator />
+
+      {/* Subtle Action Toast */}
+      {toastMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-[#141A22]/95 px-4 py-2.5 text-xs md:text-sm font-medium text-white shadow-2xl backdrop-blur-md whitespace-nowrap cv-panel-enter"
+        >
+          <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" aria-hidden="true" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+    </div>
+  );
+}

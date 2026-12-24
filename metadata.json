@@ -1,0 +1,6 @@
+{
+  "name": "CubeVolt",
+  "description": "A smooth cross-platform Minecraft launcher for Android and PC with always-updated direct vanilla downloads, a built-in mod browser, and a custom touch and desktop button layout studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
