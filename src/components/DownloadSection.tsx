@@ -62,7 +62,7 @@ export function DownloadSection() {
   const [repoError, setRepoError] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
-  const releasesUrl = savedRepoUrl ? `${savedRepoUrl}/releases/latest` : null;
+  const releasesUrl = savedRepoUrl ? `${savedRepoUrl}/releases` : null;
   const desktopAssetUrl = savedRepoUrl ? `${savedRepoUrl}/releases/latest/download/Skivolt-Launcher-Setup.exe` : null;
   const mobileAssetUrl = savedRepoUrl ? `${savedRepoUrl}/releases/latest/download/Skivolt-Launcher.apk` : null;
 

@@ -2,7 +2,7 @@
 
 A smooth cross-platform Minecraft launcher for **PC/Laptop** and **Android**, always synced to the latest official Mojang release with clean vanilla downloads, a built-in Modrinth mod browser, and a Volt-style Custom Button Studio.
 
-For the **Windows (`.exe`)** and **Android (`.apk`)** app downloads, open **[DOWNLOAD.md](./DOWNLOAD.md)** or visit **[Releases](../../releases/latest)**.
+For the **Windows (`.exe`)** and **Android (`.apk`)** app downloads, open **[DOWNLOAD.md](./DOWNLOAD.md)** or visit **[Releases](../../releases)**.
 
 ## Local Development
 

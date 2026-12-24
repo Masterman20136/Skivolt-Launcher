@@ -1,6 +1,6 @@
 # Download Skivolt Launcher
 
-Download the real installable **Skivolt Launcher** apps directly from GitHub Releases — no `.zip` files and no `.bat` scripts.
+Download the real installable **Skivolt Launcher** apps from GitHub Releases — no `.zip` files and no `.bat` scripts.
 
 <p>
   <a href="../../releases/latest/download/Skivolt-Launcher-Setup.exe">
@@ -18,7 +18,12 @@ Download the real installable **Skivolt Launcher** apps directly from GitHub Rel
 | **Desktop (Windows)** | **[Skivolt-Launcher-Setup.exe](../../releases/latest/download/Skivolt-Launcher-Setup.exe)** | Double-click `Skivolt-Launcher-Setup.exe` to install Skivolt Launcher with a desktop & Start Menu shortcut. |
 | **Mobile (Android)** | **[Skivolt-Launcher.apk](../../releases/latest/download/Skivolt-Launcher.apk)** | Open the downloaded `Skivolt-Launcher.apk` on your Android phone and tap **Install** (allow *Install unknown apps* if prompted). |
 
-> All builds are created automatically by **GitHub Actions** on every push to `main` and listed under **[Releases](../../releases/latest)**.
+## Getting a 404 Page Not Found?
+
+The direct download buttons only activate **after** GitHub Actions finishes building your first release (about 3–5 minutes after pushing):
+
+1. Open the **[Actions tab](../../actions)** and wait until **Build Skivolt Launcher Apps (EXE & APK)** shows a green checkmark.
+2. Open the **[Releases page](../../releases)** to download `Skivolt-Launcher-Setup.exe` and `Skivolt-Launcher.apk` directly.
 
 ---
 
