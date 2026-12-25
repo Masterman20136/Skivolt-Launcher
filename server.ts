@@ -3,8 +3,8 @@ import fs from 'fs';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { FALLBACK_LATEST_RELEASE, FALLBACK_LATEST_SNAPSHOT, FALLBACK_MODS, FALLBACK_VERSIONS } from './src/data/fallbackData';
-import type { MinecraftVersion, ModItem, ModsSearchResponse, VersionDetailResponse, VersionManifestResponse } from './src/types';
+import { FALLBACK_ENGINES, FALLBACK_LATEST_RELEASE, FALLBACK_LATEST_SNAPSHOT, FALLBACK_MODS, FALLBACK_VERSIONS } from './src/data/fallbackData';
+import type { EngineRelease, EnginesResponse, MinecraftVersion, ModItem, ModsSearchResponse, VersionDetailResponse, VersionManifestResponse } from './src/types';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -26,6 +26,10 @@ interface CacheEntry<T> {
 let manifestCache: CacheEntry<VersionManifestResponse> | null = null;
 const versionUrlMap = new Map<string, string>();
 const modsCache = new Map<string, CacheEntry<ModsSearchResponse>>();
+let enginesCache: CacheEntry<EnginesResponse> | null = null;
+const ENGINES_TTL_MS = 30 * 60 * 1000;
+let enginesCache: CacheEntry<EnginesResponse> | null = null;
+const ENGINES_TTL_MS = 30 * 60 * 1000;
 
 function isAllowedMojangUrl(rawUrl: string): boolean {
   try {
@@ -310,6 +314,168 @@ async function fetchMods(params: {
   }
 }
 
+async function fetchGitHubLatest(repo: string): Promise<{
+  tag: string;
+  assets: Array<{ name: string; size: number; url: string }>;
+} | null> {
+  try {
+    const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+      signal: AbortSignal.timeout(6000),
+      headers: { 'User-Agent': 'SkivoltLauncher/1.0' },
+    });
+    if (!res.ok) return null;
+    const raw = (await res.json()) as {
+      tag_name?: string;
+      assets?: Array<{ name?: string; size?: number; browser_download_url?: string }>;
+    };
+    const assets = (Array.isArray(raw.assets) ? raw.assets : [])
+      .filter((a) => typeof a.name === 'string' && typeof a.browser_download_url === 'string' && a.browser_download_url.startsWith('https://'))
+      .map((a) => ({
+        name: a.name as string,
+        size: typeof a.size === 'number' ? a.size : 0,
+        url: a.browser_download_url as string,
+      }));
+    return {
+      tag: typeof raw.tag_name === 'string' ? raw.tag_name.replace(/^v/i, '') : 'Latest',
+      assets,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function fetchEngines(): Promise<EnginesResponse> {
+  if (enginesCache && Date.now() - enginesCache.fetchedAt < ENGINES_TTL_MS) {
+    return { ...enginesCache.data, source: 'cached' };
+  }
+
+  const [luantiRel, prismRel] = await Promise.all([
+    fetchGitHubLatest('luanti-org/luanti'),
+    fetchGitHubLatest('PrismLauncher/PrismLauncher'),
+  ]);
+
+  const fbLuanti = FALLBACK_ENGINES[0];
+  const fbPrism = FALLBACK_ENGINES[1];
+  const fbMulti = FALLBACK_ENGINES[2];
+
+  const luantiWin = luantiRel?.assets.find((a) => /win64\.zip$/i.test(a.name));
+  const luantiApk = luantiRel?.assets.find((a) => /arm64-v8a\.apk$/i.test(a.name));
+  const prismPortable = prismRel?.assets.find((a) => /Windows-MSVC-Portable-.*\.zip$/i.test(a.name));
+  const prismSetup = prismRel?.assets.find((a) => /Windows-MSVC-Setup-.*\.exe$/i.test(a.name));
+
+  const engines: EngineRelease[] = [
+    {
+      ...fbLuanti,
+      version: luantiRel?.tag || fbLuanti.version,
+      windowsZipUrl: luantiWin?.url || fbLuanti.windowsZipUrl,
+      windowsZipSize: luantiWin?.size || fbLuanti.windowsZipSize,
+      androidApkUrl: luantiApk?.url || fbLuanti.androidApkUrl,
+      androidApkSize: luantiApk?.size || fbLuanti.androidApkSize,
+    },
+    {
+      ...fbPrism,
+      version: prismRel?.tag || fbPrism.version,
+      windowsZipUrl: prismPortable?.url || fbPrism.windowsZipUrl,
+      windowsZipSize: prismPortable?.size || fbPrism.windowsZipSize,
+      windowsInstallerUrl: prismSetup?.url || fbPrism.windowsInstallerUrl,
+      windowsInstallerSize: prismSetup?.size || fbPrism.windowsInstallerSize,
+    },
+    fbMulti,
+  ];
+
+  const source: EnginesResponse['source'] = luantiRel || prismRel ? 'github' : 'fallback';
+  const payload: EnginesResponse = {
+    source,
+    updatedAt: new Date().toISOString(),
+    engines,
+  };
+  if (source === 'github') {
+    enginesCache = { data: payload, fetchedAt: Date.now() };
+  }
+  return payload;
+}
+
+async function fetchGitHubLatest(repo: string): Promise<{
+  tag: string;
+  assets: Array<{ name: string; size: number; url: string }>;
+} | null> {
+  try {
+    const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+      signal: AbortSignal.timeout(6000),
+      headers: { 'User-Agent': 'SkivoltLauncher/1.0' },
+    });
+    if (!res.ok) return null;
+    const raw = (await res.json()) as {
+      tag_name?: string;
+      assets?: Array<{ name?: string; size?: number; browser_download_url?: string }>;
+    };
+    const assets = (Array.isArray(raw.assets) ? raw.assets : [])
+      .filter((a) => typeof a.name === 'string' && typeof a.browser_download_url === 'string' && a.browser_download_url.startsWith('https://'))
+      .map((a) => ({
+        name: a.name as string,
+        size: typeof a.size === 'number' ? a.size : 0,
+        url: a.browser_download_url as string,
+      }));
+    return {
+      tag: typeof raw.tag_name === 'string' ? raw.tag_name.replace(/^v/i, '') : 'Latest',
+      assets,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function fetchEngines(): Promise<EnginesResponse> {
+  if (enginesCache && Date.now() - enginesCache.fetchedAt < ENGINES_TTL_MS) {
+    return { ...enginesCache.data, source: 'cached' };
+  }
+
+  const [luantiRel, prismRel] = await Promise.all([
+    fetchGitHubLatest('luanti-org/luanti'),
+    fetchGitHubLatest('PrismLauncher/PrismLauncher'),
+  ]);
+
+  const fbLuanti = FALLBACK_ENGINES[0];
+  const fbPrism = FALLBACK_ENGINES[1];
+  const fbMulti = FALLBACK_ENGINES[2];
+
+  const luantiWin = luantiRel?.assets.find((a) => /win64\.zip$/i.test(a.name));
+  const luantiApk = luantiRel?.assets.find((a) => /arm64-v8a\.apk$/i.test(a.name));
+  const prismPortable = prismRel?.assets.find((a) => /Windows-MSVC-Portable-.*\.zip$/i.test(a.name));
+  const prismSetup = prismRel?.assets.find((a) => /Windows-MSVC-Setup-.*\.exe$/i.test(a.name));
+
+  const engines: EngineRelease[] = [
+    {
+      ...fbLuanti,
+      version: luantiRel?.tag || fbLuanti.version,
+      windowsZipUrl: luantiWin?.url || fbLuanti.windowsZipUrl,
+      windowsZipSize: luantiWin?.size || fbLuanti.windowsZipSize,
+      androidApkUrl: luantiApk?.url || fbLuanti.androidApkUrl,
+      androidApkSize: luantiApk?.size || fbLuanti.androidApkSize,
+    },
+    {
+      ...fbPrism,
+      version: prismRel?.tag || fbPrism.version,
+      windowsZipUrl: prismPortable?.url || fbPrism.windowsZipUrl,
+      windowsZipSize: prismPortable?.size || fbPrism.windowsZipSize,
+      windowsInstallerUrl: prismSetup?.url || fbPrism.windowsInstallerUrl,
+      windowsInstallerSize: prismSetup?.size || fbPrism.windowsInstallerSize,
+    },
+    fbMulti,
+  ];
+
+  const source: EnginesResponse['source'] = luantiRel || prismRel ? 'github' : 'fallback';
+  const payload: EnginesResponse = {
+    source,
+    updatedAt: new Date().toISOString(),
+    engines,
+  };
+  if (source === 'github') {
+    enginesCache = { data: payload, fetchedAt: Date.now() };
+  }
+  return payload;
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
@@ -342,6 +508,16 @@ async function startServer() {
     const limit = Number.isFinite(rawLimit) ? Math.min(24, Math.max(4, Math.floor(rawLimit))) : 16;
 
     const data = await fetchMods({ query, category, version, sort, limit });
+    res.json(data);
+  });
+
+  app.get('/api/engines/releases', async (_req, res) => {
+    const data = await fetchEngines();
+    res.json(data);
+  });
+
+  app.get('/api/engines/releases', async (_req, res) => {
+    const data = await fetchEngines();
     res.json(data);
   });
 

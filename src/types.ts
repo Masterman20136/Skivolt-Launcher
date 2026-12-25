@@ -130,3 +130,42 @@ export interface DownloadTask {
   downloadedBytes: number;
   totalBytes: number;
 }
+
+export type EngineId = 'luanti' | 'prism' | 'multimc';
+
+export interface EngineRelease {
+  id: EngineId;
+  name: string;
+  tagline: string;
+  description: string;
+  requiresLicense: boolean;
+  version: string;
+  websiteUrl: string;
+  windowsZipUrl: string | null;
+  windowsZipSize: number | null;
+  windowsInstallerUrl: string | null;
+  windowsInstallerSize: number | null;
+  androidApkUrl: string | null;
+  androidApkSize: number | null;
+}
+
+export interface EnginesResponse {
+  source: 'github' | 'cached' | 'fallback';
+  updatedAt: string;
+  engines: EngineRelease[];
+}
+
+export interface DesktopEngineStatus {
+  id: EngineId;
+  installed: boolean;
+  installing: boolean;
+  progress: number;
+  stage: 'idle' | 'downloading' | 'extracting' | 'ready' | 'error';
+  error: string | null;
+}
+
+export interface DesktopEnginesStatusResponse {
+  desktopApp: boolean;
+  engines: DesktopEngineStatus[];
+}
+

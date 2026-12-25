@@ -19,6 +19,8 @@ import type {
   PlatformMode,
 } from '../types';
 import { formatBytes, formatReleaseDate } from '../utils/launcherLogic';
+import { EnginesSection } from './EnginesSection';
+import { EnginesSection } from './EnginesSection';
 
 interface PlayViewProps {
   latestRelease: string;
@@ -337,6 +339,9 @@ export function PlayView({
           </div>
         </div>
       </section>
+
+      {/* Direct Play Engines: Luanti (Free), Prism Launcher, MultiMC */}
+      <EnginesSection />
 
       {/* Installed Library Strip */}
       <section className="space-y-4">
