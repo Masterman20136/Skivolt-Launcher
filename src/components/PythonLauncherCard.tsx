@@ -76,7 +76,7 @@ export function PythonLauncherCard({
               <span className="text-xs font-medium text-emerald-400">minecraft-launcher-lib</span>
             </div>
             <p className="mt-1 text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl">
-              Generated using the same <code className="text-sky-200">minecraft-launcher-lib</code> approach from BinaryShadow&apos;s video, configured for your selected version, <span className="tabular-nums text-white">{settings.ramGb} GB RAM</span>, and official Microsoft sign-in. Run it on your laptop with Python + Java installed (browsers cannot run Python or Java directly).
+              Generated using the same <code className="text-sky-200">minecraft-launcher-lib</code> approach from BinaryShadow&apos;s video, configured for your selected version, <span className="tabular-nums text-white">{settings.ramGb} GB RAM</span>, and official Microsoft sign-in. Run it on your PC with Python + Java installed.
             </p>
           </div>
         </div>

@@ -536,13 +536,6 @@ export default function App() {
               void handleDownloadOrPlay(id);
             }
           }}
-          onLaunchSkivoltWorld={() => {
-            if (soloWorlds.length > 0) {
-              handlePlaySoloWorld(soloWorlds[0]);
-            } else {
-              handleCreateSoloWorld('Skivolt World 1', 'creative', '');
-            }
-          }}
           onClose={() => setCliOpen(false)}
         />
       )}

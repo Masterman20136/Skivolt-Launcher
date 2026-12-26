@@ -70,7 +70,7 @@ if (!self.define) {
 define(['./workbox-bcb628bb'], (function (workbox) { 'use strict';
 
   workbox.setCacheNameDetails({
-    prefix: "skivolt-v2"
+    prefix: "skivolt-v3"
   });
   self.skipWaiting();
   workbox.clientsClaim();
@@ -84,7 +84,7 @@ define(['./workbox-bcb628bb'], (function (workbox) { 'use strict';
     "revision": "3ca0b8505b4bec776b69afdba2768812"
   }, {
     "url": "index.html",
-    "revision": "0.j2mi27ad5k8"
+    "revision": "0.78cmrl5r808"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {

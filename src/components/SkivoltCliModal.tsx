@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Play, Terminal, X } from 'lucide-react';
+import { ExternalLink, Rocket, X } from 'lucide-react';
 import type { InstalledVersion, LauncherSettings, MinecraftVersion } from '../types';
-import { generatePythonLauncherScript } from '../utils/pythonLauncherGen';
+import {
+  detectClientPlatform,
+  getLaunchTargetLabel,
+  getOfficialMinecraftDownloadUrl,
+  isMobilePlatform,
+  triggerMinecraftLaunch,
+} from '../utils/minecraftLaunch';
 
 interface SkivoltCliModalProps {
   settings: LauncherSettings;
@@ -11,8 +17,13 @@ interface SkivoltCliModalProps {
   onUpdateUsername: (username: string) => void;
   onSelectVersion: (versionId: string) => void;
   onInstallVersion: (versionId: string) => void;
-  onLaunchSkivoltWorld: () => void;
   onClose: () => void;
+}
+
+interface DesktopInfo {
+  isDesktop: boolean;
+  platform: string;
+  hasOfficialLauncher?: boolean;
 }
 
 type CliStep = 'menu' | 'username' | 'select-installed' | 'install-version' | 'launch';
@@ -25,7 +36,6 @@ export function SkivoltCliModal({
   onUpdateUsername,
   onSelectVersion,
   onInstallVersion,
-  onLaunchSkivoltWorld,
   onClose,
 }: SkivoltCliModalProps) {
   const [step, setStep] = useState<CliStep>('menu');
@@ -34,24 +44,48 @@ export function SkivoltCliModal({
     settings.selectedVersionId || latestRelease || '1.21.4'
   );
   const [logs, setLogs] = useState<string[]>([]);
+  const [desktopInfo, setDesktopInfo] = useState<DesktopInfo>({
+    isDesktop: false,
+    platform: 'web',
+  });
+  const [isLaunchingMinecraft, setIsLaunchingMinecraft] = useState(false);
+  const [showStoreFallback, setShowStoreFallback] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  const clientPlatform = useMemo(
+    () =>
+      detectClientPlatform(
+        typeof navigator !== 'undefined' ? navigator.userAgent : '',
+        desktopInfo.isDesktop
+      ),
+    [desktopInfo.isDesktop]
+  );
+  const isMobile = isMobilePlatform(clientPlatform);
+  const targetLabel = getLaunchTargetLabel(clientPlatform);
+  const officialDownloadUrl = getOfficialMinecraftDownloadUrl(clientPlatform);
 
   const releaseVersions = useMemo(
     () => versions.filter((v) => v.type === 'release').slice(0, 32),
     [versions]
   );
 
-  const safePythonScript = useMemo(
-    () =>
-      generatePythonLauncherScript({
-        versionId: selectedVersion,
-        ramGb: settings.ramGb,
-        resolution: settings.resolution,
-        gameDir: '',
-      }),
-    [selectedVersion, settings.ramGb, settings.resolution]
-  );
+  useEffect(() => {
+    let active = true;
+    fetch('/api/desktop/info')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: DesktopInfo | null) => {
+        if (active && data && typeof data.isDesktop === 'boolean') {
+          setDesktopInfo(data);
+        }
+      })
+      .catch(() => {
+        // stay in web/mobile mode
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     setSelectedVersion(settings.selectedVersionId || latestRelease || '1.21.4');
@@ -86,17 +120,39 @@ export function SkivoltCliModal({
     setLogs((prev) => [...prev.slice(-18), line]);
   };
 
-  const handleDownloadPython = () => {
-    const blob = new Blob([safePythonScript], { type: 'text/x-python;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'skivolt_launcher.py';
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    appendLog(`Downloaded skivolt_launcher.py (Minecraft ${selectedVersion}, Microsoft sign-in).`);
+  const handleLaunchMinecraft = async () => {
+    setIsLaunchingMinecraft(true);
+    setShowStoreFallback(false);
+    try {
+      if (desktopInfo.isDesktop) {
+        const res = await fetch('/api/desktop/open-official-launcher', { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          appendLog(`Opening ${targetLabel} for Minecraft ${selectedVersion}…`);
+          return;
+        }
+        setShowStoreFallback(true);
+        appendLog(
+          data.notInstalled
+            ? `Minecraft Launcher is not installed on this PC yet.`
+            : data.error || 'Could not open Minecraft Launcher.'
+        );
+        return;
+      }
+
+      triggerMinecraftLaunch(clientPlatform);
+      setShowStoreFallback(true);
+      appendLog(
+        isMobile
+          ? `Opening ${targetLabel}…`
+          : `Opening ${targetLabel}…`
+      );
+    } catch {
+      setShowStoreFallback(true);
+      appendLog(`Could not open ${targetLabel}.`);
+    } finally {
+      setIsLaunchingMinecraft(false);
+    }
   };
 
   const runMenuChoice = (raw: string) => {
@@ -109,12 +165,10 @@ export function SkivoltCliModal({
     } else if (choice === '2') {
       setStep('install-version');
     } else if (choice === '3') {
-      setLogs([
-        `Checking files for ${selectedVersion} via Skivolt Launcher...`,
-        `Note: Launching official Minecraft: Java Edition requires a licensed Microsoft account sign-in (empty token / zero-UUID offline bypass is disabled).`,
-        `Choose how to play below:`,
-      ]);
+      setShowStoreFallback(false);
       setStep('launch');
+      setLogs([`Launching Minecraft ${selectedVersion} via Skivolt Launcher...`]);
+      void handleLaunchMinecraft();
     } else if (choice === '4') {
       onClose();
     } else if (choice.length > 0) {
@@ -193,8 +247,14 @@ export function SkivoltCliModal({
       >
         {/* Terminal Window Titlebar */}
         <div className="flex items-center justify-between border-b border-white/10 bg-[#101620] px-4 py-2.5">
-          <div className="flex items-center gap-2 min-w-0">
-            <Terminal className="h-4 w-4 text-emerald-400 shrink-0" aria-hidden="true" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="/skivolt-logo.png?v=3"
+              alt=""
+              width={20}
+              height={20}
+              className="h-5 w-5 rounded-md object-cover shrink-0 ring-1 ring-emerald-400/30"
+            />
             <h2 id="skivolt-cli-title" className="text-xs font-bold tracking-wide text-white truncate">
               Skivolt Launcher
             </h2>
@@ -339,37 +399,37 @@ export function SkivoltCliModal({
           )}
 
           {step === 'launch' && (
-            <div className="space-y-3">
-              <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.07] p-3 text-xs text-amber-100 leading-relaxed font-sans">
-                Browsers cannot execute Python or Java <code className="font-mono text-amber-200">subprocess.run</code> directly. To launch official Minecraft: Java Edition on your laptop, download the desktop script below (uses official Microsoft account login — offline empty-token bypass is excluded).
-              </div>
+            <div className="space-y-3 font-sans">
+              <button
+                type="button"
+                disabled={isLaunchingMinecraft}
+                onClick={() => void handleLaunchMinecraft()}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-[#06140D] hover:bg-emerald-400 disabled:opacity-60 transition-colors cursor-pointer min-h-[48px]"
+              >
+                <Rocket className="h-4 w-4" aria-hidden="true" />
+                <span>{isLaunchingMinecraft ? 'Launching…' : 'Launch Minecraft'}</span>
+              </button>
 
-              <div className="flex flex-col sm:flex-row gap-2 font-sans">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onLaunchSkivoltWorld();
-                  }}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs sm:text-sm font-bold text-[#06140D] hover:bg-emerald-400 transition-colors cursor-pointer min-h-[42px]"
+              {showStoreFallback && (
+                <a
+                  href={officialDownloadUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-xs font-semibold text-slate-200 hover:bg-white/[0.12] transition-colors"
                 >
-                  <Play className="h-4 w-4 fill-current" aria-hidden="true" />
-                  <span>Play Skivolt World Now</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadPython}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-sky-400/40 bg-sky-500/15 px-4 py-2.5 text-xs sm:text-sm font-semibold text-sky-200 hover:bg-sky-500/25 transition-colors cursor-pointer min-h-[42px]"
-                >
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                  <span>Download Desktop .py</span>
-                </button>
-              </div>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {isMobile
+                      ? 'Minecraft not installed? Open Store'
+                      : 'Minecraft not installed? Get Official Launcher'}
+                  </span>
+                </a>
+              )}
 
               <button
                 type="button"
                 onClick={() => setStep('menu')}
-                className="text-xs text-slate-400 hover:text-white underline cursor-pointer"
+                className="text-xs text-slate-400 hover:text-white underline cursor-pointer font-mono"
               >
                 Back to menu
               </button>

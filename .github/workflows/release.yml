@@ -36,7 +36,7 @@ jobs:
       - name: Type-check & run unit tests
         run: |
           bun run lint
-          ./node_modules/.bin/tsx --test src/utils/launcherLogic.test.ts src/utils/worldLogic.test.ts src/utils/toolsLogic.test.ts src/utils/pythonLauncherGen.test.ts src/utils/modEffects.test.ts
+          ./node_modules/.bin/tsx --test src/utils/launcherLogic.test.ts src/utils/worldLogic.test.ts src/utils/toolsLogic.test.ts src/utils/pythonLauncherGen.test.ts src/utils/modEffects.test.ts src/utils/minecraftLaunch.test.ts
 
       - name: Build production web bundle
         run: |
@@ -141,6 +141,22 @@ jobs:
                       for f in files:
                           if f.startswith("ic_launcher") and f.endswith(".png"):
                               shutil.copy2(src_icon, os.path.join(root, f))
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          if os.path.exists(manifest_path):
+              with open(manifest_path, "r", encoding="utf-8") as mf:
+                  xml = mf.read()
+              if "com.mojang.minecraftpe" not in xml:
+                  queries = '''    <queries>
+                  <package android:name="com.mojang.minecraftpe" />
+                  <intent>
+                      <action android:name="android.intent.action.VIEW" />
+                      <data android:scheme="minecraft" />
+                  </intent>
+              </queries>
+          '''
+                  xml = xml.replace("<application", queries + "    <application", 1)
+                  with open(manifest_path, "w", encoding="utf-8") as mf:
+                      mf.write(xml)
           PY
           npx cap sync android
 

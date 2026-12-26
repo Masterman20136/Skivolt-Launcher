@@ -340,9 +340,9 @@ export function DownloadSection() {
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <img
-                    src="/pwa-192x192.png"
-                    alt="Skivolt Launcher app icon"
-                    className="h-11 w-11 rounded-xl shrink-0"
+                    src="/skivolt-logo.png?v=3"
+                    alt="Skivolt Launcher logo"
+                    className="h-11 w-11 rounded-xl shrink-0 object-cover ring-1 ring-emerald-400/25"
                   />
                   <div>
                     <p className="text-xs font-medium text-emerald-400">

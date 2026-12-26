@@ -490,6 +490,70 @@ async function installEngine(engineId) {
   }
 }
 
+function findOfficialMinecraftLauncher() {
+  if (process.platform === 'win32') {
+    const candidates = [
+      'C:\\XboxGames\\Minecraft Launcher\\Content\\Minecraft.exe',
+      path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Minecraft Launcher', 'MinecraftLauncher.exe'),
+      path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Minecraft Launcher', 'MinecraftLauncher.exe'),
+      path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Minecraft Launcher', 'MinecraftLauncher.exe'),
+    ];
+    return candidates.find((p) => p && fs.existsSync(p)) || null;
+  }
+  if (process.platform === 'darwin') {
+    const macApp = '/Applications/Minecraft.app';
+    return fs.existsSync(macApp) ? macApp : null;
+  }
+  return null;
+}
+
+function detectPythonCommand() {
+  const candidates = process.platform === 'win32' ? ['py', 'python', 'python3'] : ['python3', 'python'];
+  return new Promise((resolve) => {
+    let idx = 0;
+    const tryNext = () => {
+      if (idx >= candidates.length) {
+        resolve(null);
+        return;
+      }
+      const cmd = candidates[idx++];
+      execFile(cmd, ['--version'], { timeout: 3000 }, (err) => {
+        if (!err) {
+          resolve(cmd);
+        } else {
+          tryNext();
+        }
+      });
+    };
+    tryNext();
+  });
+}
+
+function readJsonBody(req, maxBytes = 128 * 1024) {
+  return new Promise((resolve, reject) => {
+    let total = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        req.destroy();
+        reject(new Error('Request body too large'));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        const raw = Buffer.concat(chunks).toString('utf8');
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        reject(new Error('Invalid JSON payload'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
 function getEnginesStatusPayload() {
   return {
     desktopApp: true,
@@ -517,6 +581,95 @@ function startLocalServer() {
 
         if (pathname === '/api/health') {
           sendJson(res, 200, { ok: true });
+          return;
+        }
+        if (pathname === '/api/desktop/info' && req.method === 'GET') {
+          const pythonCommand = await detectPythonCommand();
+          sendJson(res, 200, {
+            isDesktop: true,
+            platform: process.platform,
+            hasPython: Boolean(pythonCommand),
+            pythonCommand,
+            hasOfficialLauncher: Boolean(findOfficialMinecraftLauncher()),
+          });
+          return;
+        }
+        if (pathname === '/api/desktop/open-official-launcher' && req.method === 'POST') {
+          const exePath = findOfficialMinecraftLauncher();
+          if (exePath) {
+            try {
+              const child =
+                process.platform === 'darwin'
+                  ? spawn('open', [exePath], { detached: true, stdio: 'ignore' })
+                  : spawn(exePath, [], {
+                      cwd: path.dirname(exePath),
+                      detached: true,
+                      stdio: 'ignore',
+                    });
+              child.unref();
+              sendJson(res, 200, { ok: true, method: 'executable' });
+              return;
+            } catch {
+              // fall through to minecraft:// protocol handler
+            }
+          }
+          try {
+            await shell.openExternal('minecraft://');
+            sendJson(res, 200, { ok: true, method: 'protocol' });
+          } catch {
+            sendJson(res, 404, {
+              error: 'Minecraft Launcher was not found on this PC.',
+              notInstalled: true,
+              downloadUrl: 'https://www.minecraft.net/en-us/download',
+            });
+          }
+          return;
+        }
+        if (pathname === '/api/desktop/launch-script' && req.method === 'POST') {
+          let body;
+          try {
+            body = await readJsonBody(req);
+          } catch (err) {
+            sendJson(res, 400, { error: err instanceof Error ? err.message : 'Invalid request' });
+            return;
+          }
+          const script = typeof body.script === 'string' ? body.script : '';
+          if (!script.trim()) {
+            sendJson(res, 400, { error: 'Missing launcher script.' });
+            return;
+          }
+          if (script.includes('00000000-0000-0000-0000-000000000000') || /"token"\s*:\s*""/.test(script)) {
+            sendJson(res, 403, { error: 'Official Microsoft account sign-in is required.' });
+            return;
+          }
+          const pythonCommand = await detectPythonCommand();
+          if (!pythonCommand) {
+            sendJson(res, 409, {
+              error: 'Python is not installed yet on this PC.',
+              needsPython: true,
+            });
+            return;
+          }
+          const scriptDir = path.join(app.getPath('userData'), 'skivolt-launcher');
+          fs.mkdirSync(scriptDir, { recursive: true });
+          const scriptPath = path.join(scriptDir, 'skivolt_launcher.py');
+          fs.writeFileSync(scriptPath, script, 'utf8');
+
+          const child =
+            process.platform === 'win32'
+              ? spawn('cmd.exe', ['/c', 'start', '', pythonCommand, scriptPath], {
+                  cwd: scriptDir,
+                  detached: true,
+                  stdio: 'ignore',
+                  windowsHide: false,
+                })
+              : spawn(pythonCommand, [scriptPath], {
+                  cwd: scriptDir,
+                  detached: true,
+                  stdio: 'ignore',
+                });
+          child.unref();
+          sendJson(res, 200, { ok: true, scriptPath });
           return;
         }
         if (pathname === '/api/minecraft/versions') {

@@ -38,14 +38,21 @@ export function TopBar({
       {/* Strict 3-zone top bar on desktop, compact 2-slot header on mobile */}
       <header className="sticky top-0 z-40 h-14 md:h-16 border-b border-white/[0.08] bg-[#0C0F14]/90 backdrop-blur-md">
         <div className="mx-auto flex h-full max-w-[1280px] items-center justify-between gap-4 md:gap-8 px-4 md:px-8">
-          {/* Zone 1: Single-line Brand Wordmark */}
+          {/* Zone 1: Logo + Single-line Brand Wordmark */}
           <button
             type="button"
             onClick={() => onSelectTab('play')}
-            className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400 rounded-sm"
+            className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400 rounded-sm"
             aria-label="Skivolt Launcher home"
           >
-            Skivolt Launcher
+            <img
+              src="/skivolt-logo.png?v=3"
+              alt=""
+              width={28}
+              height={28}
+              className="h-7 w-7 rounded-lg object-cover shrink-0 shadow-sm ring-1 ring-emerald-400/25"
+            />
+            <span>Skivolt Launcher</span>
           </button>
 
           {/* Zone 2: Clean single-line text navigation links */}

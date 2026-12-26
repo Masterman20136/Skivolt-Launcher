@@ -12,9 +12,15 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+        includeAssets: [
+          'icon.svg',
+          'skivolt-logo.png',
+          'apple-touch-icon.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+        ],
         manifest: {
-          id: '/?v=2',
+          id: '/?v=3',
           name: 'Skivolt Launcher',
           short_name: 'Skivolt',
           description:
@@ -47,7 +53,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          cacheId: 'skivolt-v2',
+          cacheId: 'skivolt-v3',
           skipWaiting: true,
           clientsClaim: true,
           cleanupOutdatedCaches: true,

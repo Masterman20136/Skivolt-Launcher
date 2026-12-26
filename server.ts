@@ -711,6 +711,10 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  app.get('/api/desktop/info', (_req, res) => {
+    res.json({ isDesktop: false, platform: 'web', hasPython: false });
+  });
+
   app.get('/api/minecraft/versions', async (_req, res) => {
     const data = await fetchManifest();
     res.json(data);

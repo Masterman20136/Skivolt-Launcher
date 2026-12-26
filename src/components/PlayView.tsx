@@ -74,6 +74,13 @@ export function PlayView({
 
           {/* Center Homescreen */}
           <div className="relative z-10 mx-auto my-auto flex w-full max-w-md flex-col items-center text-center py-8">
+            <img
+              src="/pwa-192x192.png?v=3"
+              alt="Skivolt Launcher logo"
+              width={76}
+              height={76}
+              className="mb-4 h-16 w-16 sm:h-[76px] sm:w-[76px] rounded-2xl object-cover shadow-2xl ring-2 ring-emerald-400/35"
+            />
             <h1 className="text-5xl sm:text-6xl font-black tracking-tight text-white uppercase drop-shadow-[0_5px_0_rgba(8,14,22,0.92)]">
               Skivolt
               <span className="block text-emerald-400">Launcher</span>

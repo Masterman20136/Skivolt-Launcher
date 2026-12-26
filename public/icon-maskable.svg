@@ -1,12 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <!-- Full-bleed solid background for Android maskable safe zone -->
-  <rect width="512" height="512" fill="#0C0F14" />
-  <!-- Isometric Voxel Cube centered within safe 68% circle -->
+  <defs>
+    <linearGradient id="boltGradM" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A7F3D0" />
+      <stop offset="50%" stop-color="#2DD4BF" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+    <linearGradient id="topGradM" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6EE7B7" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="#090D12" />
   <g transform="translate(256, 256) scale(0.76)">
-    <polygon points="0,-138 124,-66 0,6 -124,-66" fill="#34D399" />
-    <polygon points="-124,-66 0,6 0,142 -124,70" fill="#10B981" />
-    <polygon points="124,-66 0,6 0,142 124,70" fill="#047857" />
-    <polygon points="0,-96 76,-52 0,-8 -76,-52" fill="#6EE7B7" opacity="0.45" />
-    <path d="M18 -18 L-16 40 L8 40 L-10 88 L30 22 L6 22 Z" fill="#06110C" />
+    <polygon points="0,-168 148,-84 148,84 0,168 -148,84 -148,-84" fill="#0C1318" stroke="#10B981" stroke-width="10" stroke-linejoin="round" />
+    <polygon points="0,-142 122,-72 0,-2 -122,-72" fill="none" stroke="url(#topGradM)" stroke-width="24" stroke-linejoin="round" />
+    <polygon points="-122,-48 -14,14 -14,132 -122,70" fill="none" stroke="#10B981" stroke-width="24" stroke-linejoin="round" />
+    <polygon points="122,-48 14,14 14,132 122,70" fill="none" stroke="#059669" stroke-width="24" stroke-linejoin="round" />
+    <path d="M96 -166 L-12 -18 L48 -18 L-94 172 L24 14 L-40 14 Z" fill="#090D12" stroke="#090D12" stroke-width="24" stroke-linejoin="round" />
+    <path d="M96 -166 L-12 -18 L48 -18 L-94 172 L24 14 L-40 14 Z" fill="url(#boltGradM)" />
   </g>
 </svg>
