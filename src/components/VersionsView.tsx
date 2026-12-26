@@ -18,6 +18,7 @@ import {
   formatBytes,
   formatReleaseDate,
 } from '../utils/launcherLogic';
+import { PythonLauncherCard } from './PythonLauncherCard';
 
 interface VersionsViewProps {
   versions: MinecraftVersion[];
@@ -94,6 +95,12 @@ export function VersionsView({
           <span>{isSyncing ? 'Checking…' : 'Refresh Catalog'}</span>
         </button>
       </div>
+
+      <PythonLauncherCard
+        selectedVersionId={selectedVersionId}
+        latestRelease={latestRelease}
+        settings={settings}
+      />
 
       {/* Filter Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">

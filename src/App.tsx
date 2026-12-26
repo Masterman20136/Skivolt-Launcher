@@ -6,10 +6,13 @@ import { LaunchModal } from './components/LaunchModal';
 import { ModsView } from './components/ModsView';
 import { PlayView } from './components/PlayView';
 import { OfflineIndicator } from './components/PWAInstallButton';
+import { ServersView } from './components/ServersView';
 import { SettingsView } from './components/SettingsView';
+import { SkivoltCliModal } from './components/SkivoltCliModal';
 import { TopBar } from './components/TopBar';
 import { VersionsView } from './components/VersionsView';
 import { FALLBACK_LATEST_RELEASE, FALLBACK_LATEST_SNAPSHOT, FALLBACK_VERSIONS } from './data/fallbackData';
+import { SkivoltWorld, type SkivoltWorldSession } from './game/SkivoltWorld';
 import type {
   ControlDevice,
   ControlProfile,
@@ -21,6 +24,7 @@ import type {
   ModItem,
   NavTab,
   PlatformMode,
+  SavedSoloWorld,
   VersionDetailResponse,
   VersionManifestResponse,
 } from './types';
@@ -33,14 +37,17 @@ import {
 import {
   clearAllLauncherStorage,
   DEFAULT_SETTINGS,
+  deleteSoloWorldData,
   loadControlProfiles,
   loadInstalledMods,
   loadInstalledVersions,
   loadSettings,
+  loadSoloWorlds,
   saveControlProfiles,
   saveInstalledMods,
   saveInstalledVersions,
   saveSettings,
+  saveSoloWorlds,
 } from './utils/storage';
 
 export default function App() {
@@ -53,6 +60,7 @@ export default function App() {
   const [controlProfiles, setControlProfiles] = useState<ControlProfile[]>(() =>
     loadControlProfiles()
   );
+  const [soloWorlds, setSoloWorlds] = useState<SavedSoloWorld[]>(() => loadSoloWorlds());
 
   const [versions, setVersions] = useState<MinecraftVersion[]>(FALLBACK_VERSIONS);
   const [latestRelease, setLatestRelease] = useState<string>(FALLBACK_LATEST_RELEASE);
@@ -62,6 +70,8 @@ export default function App() {
 
   const [downloadTask, setDownloadTask] = useState<DownloadTask | null>(null);
   const [launchModalVersion, setLaunchModalVersion] = useState<InstalledVersion | null>(null);
+  const [cliOpen, setCliOpen] = useState(false);
+  const [activeWorldSession, setActiveWorldSession] = useState<SkivoltWorldSession | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const downloadTimerRef = useRef<number | null>(null);
@@ -89,6 +99,10 @@ export default function App() {
   useEffect(() => {
     saveControlProfiles(controlProfiles);
   }, [controlProfiles]);
+
+  useEffect(() => {
+    saveSoloWorlds(soloWorlds);
+  }, [soloWorlds]);
 
   useEffect(() => {
     return () => {
@@ -296,14 +310,71 @@ export default function App() {
   };
 
   const handleResetAll = () => {
+    soloWorlds.forEach((w) => deleteSoloWorldData(w.id));
     clearAllLauncherStorage();
     const freshProfiles = createDefaultProfiles();
     setSettings({ ...DEFAULT_SETTINGS, selectedVersionId: latestRelease });
     setInstalledVersions([]);
     setInstalledMods([]);
     setControlProfiles(freshProfiles);
+    setSoloWorlds([]);
     showToast('Launcher preferences reset to defaults');
   };
+
+  const handleCreateSoloWorld = (
+    name: string,
+    gameMode: 'creative' | 'survival',
+    seedInput: string
+  ) => {
+    let seed = Math.floor(Math.random() * 899999) + 100000;
+    if (seedInput) {
+      const parsed = Number(seedInput);
+      if (Number.isFinite(parsed)) {
+        seed = Math.abs(Math.floor(parsed)) % 9999999;
+      } else {
+        let hash = 0;
+        for (let i = 0; i < seedInput.length; i++) {
+          hash = (hash * 31 + seedInput.charCodeAt(i)) | 0;
+        }
+        seed = Math.abs(hash) % 9999999;
+      }
+    }
+    const now = new Date().toISOString();
+    const created: SavedSoloWorld = {
+      id: `solo-${Date.now()}`,
+      name,
+      seed,
+      gameMode,
+      createdAt: now,
+      lastPlayedAt: now,
+      editsCount: 0,
+    };
+    setSoloWorlds((prev) => [created, ...prev]);
+    setActiveWorldSession({ mode: 'solo', world: created });
+  };
+
+  const handlePlaySoloWorld = (world: SavedSoloWorld) => {
+    const updated: SavedSoloWorld = { ...world, lastPlayedAt: new Date().toISOString() };
+    setSoloWorlds((prev) =>
+      [updated, ...prev.filter((w) => w.id !== world.id)]
+    );
+    setActiveWorldSession({ mode: 'solo', world: updated });
+  };
+
+  const handleDeleteSoloWorld = (worldId: string) => {
+    deleteSoloWorldData(worldId);
+    setSoloWorlds((prev) => prev.filter((w) => w.id !== worldId));
+    showToast('Deleted solo world');
+  };
+
+  const handleSoloWorldSaved = useCallback((worldId: string, editsCount: number) => {
+    const now = new Date().toISOString();
+    setSoloWorlds((prev) =>
+      prev.map((w) =>
+        w.id === worldId ? { ...w, editsCount, lastPlayedAt: now } : w
+      )
+    );
+  }, []);
 
   const activeControlProfile =
     controlProfiles.find((p) => p.id === settings.activeControlProfileId) ?? controlProfiles[0];
@@ -319,6 +390,16 @@ export default function App() {
     }
   };
 
+  const resolvedControlMode: 'laptop' | 'mobile' =
+    settings.platform === 'mobile'
+      ? 'mobile'
+      : settings.platform === 'desktop'
+      ? 'laptop'
+      : typeof window !== 'undefined' &&
+        (window.innerWidth < 768 || navigator.maxTouchPoints > 0)
+      ? 'mobile'
+      : 'laptop';
+
   return (
     <div className="min-h-screen bg-[#0C0F14] text-slate-100 flex flex-col">
       <TopBar
@@ -332,22 +413,12 @@ export default function App() {
       <main className="flex-1 mx-auto w-full max-w-[1280px] px-4 md:px-8 pt-6 md:pt-8 pb-24 md:pb-12">
         {activeTab === 'play' && (
           <PlayView
-            latestRelease={latestRelease}
-            selectedVersionId={settings.selectedVersionId || latestRelease}
-            versions={versions}
-            installedVersions={installedVersions}
             installedMods={installedMods}
-            controlProfile={activeControlProfile}
             settings={settings}
-            manifestSource={manifestSource}
-            downloadTask={downloadTask}
-            onSelectVersion={(id) =>
-              handleUpdateSettings({ selectedVersionId: id, autoUpdateLatest: id === latestRelease })
-            }
-            onDownloadOrPlay={handleDownloadOrPlay}
             onChangePlatform={handleChangePlatform}
             onNavigate={setActiveTab}
             onOpenControlsDevice={handleOpenControlsDevice}
+            onOpenCliLauncher={() => setCliOpen(true)}
           />
         )}
 
@@ -380,6 +451,17 @@ export default function App() {
             onToggleInstallMod={handleToggleInstallMod}
             onToggleModEnabled={handleToggleModEnabled}
             onRemoveMod={handleRemoveMod}
+          />
+        )}
+
+        {activeTab === 'servers' && (
+          <ServersView
+            username={settings.username}
+            onUpdateUsername={(name) => handleUpdateSettings({ username: name })}
+            onJoinWorld={(room, playerName) =>
+              setActiveWorldSession({ mode: 'multiplayer', room, playerName })
+            }
+            onNotify={showToast}
           />
         )}
 
@@ -424,6 +506,54 @@ export default function App() {
           enabledMods={installedMods.filter((m) => m.enabled)}
           onClose={() => setLaunchModalVersion(null)}
           onOpenControls={() => setActiveTab('controls')}
+          onPlaySolo={() => {
+            if (soloWorlds.length > 0) {
+              handlePlaySoloWorld(soloWorlds[0]);
+            } else {
+              handleCreateSoloWorld(`Skivolt World ${launchModalVersion.id}`, 'creative', '');
+            }
+          }}
+          onPlayMultiplayer={() => setActiveTab('servers')}
+        />
+      )}
+
+      {cliOpen && (
+        <SkivoltCliModal
+          settings={settings}
+          versions={versions}
+          installedVersions={installedVersions}
+          latestRelease={latestRelease}
+          onUpdateUsername={(username) => handleUpdateSettings({ username })}
+          onSelectVersion={(id) =>
+            handleUpdateSettings({ selectedVersionId: id, autoUpdateLatest: id === latestRelease })
+          }
+          onInstallVersion={(id) => {
+            const alreadyInstalled = installedVersions.some((v) => v.id === id);
+            if (alreadyInstalled) {
+              handleUpdateSettings({ selectedVersionId: id, autoUpdateLatest: id === latestRelease });
+              showToast(`Minecraft ${id} is already installed — choose option 3 to Launch Game`);
+            } else {
+              void handleDownloadOrPlay(id);
+            }
+          }}
+          onLaunchSkivoltWorld={() => {
+            if (soloWorlds.length > 0) {
+              handlePlaySoloWorld(soloWorlds[0]);
+            } else {
+              handleCreateSoloWorld('Skivolt World 1', 'creative', '');
+            }
+          }}
+          onClose={() => setCliOpen(false)}
+        />
+      )}
+
+      {activeWorldSession && (
+        <SkivoltWorld
+          session={activeWorldSession}
+          initialControlMode={resolvedControlMode}
+          enabledMods={installedMods.filter((m) => m.enabled)}
+          onSoloWorldSaved={handleSoloWorldSaved}
+          onExit={() => setActiveWorldSession(null)}
         />
       )}
 

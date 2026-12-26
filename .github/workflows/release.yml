@@ -36,7 +36,7 @@ jobs:
       - name: Type-check & run unit tests
         run: |
           bun run lint
-          ./node_modules/.bin/tsx --test src/utils/launcherLogic.test.ts
+          ./node_modules/.bin/tsx --test src/utils/launcherLogic.test.ts src/utils/worldLogic.test.ts
 
       - name: Build production web bundle
         run: |

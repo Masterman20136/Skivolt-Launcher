@@ -4,6 +4,7 @@ import {
   Package,
   Play,
   RefreshCw,
+  Server,
   Settings,
 } from 'lucide-react';
 import type { NavTab } from '../types';
@@ -20,6 +21,7 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Play }> = [
   { id: 'play', label: 'Play', icon: Play },
   { id: 'versions', label: 'Versions', icon: Layers },
   { id: 'mods', label: 'Mods', icon: Package },
+  { id: 'servers', label: 'Servers', icon: Server },
   { id: 'controls', label: 'Controls', icon: Gamepad2 },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
@@ -96,7 +98,7 @@ export function TopBar({
       {/* Mobile bottom thumb-zone tab bar (respects 15% mobile sticky cap: 56px top + 60px bottom = 116px / 844px = 13.7%) */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-[60px] border-t border-white/[0.08] bg-[#0C0F14]/95 backdrop-blur-md grid grid-cols-5 items-center pb-safe"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-[60px] border-t border-white/[0.08] bg-[#0C0F14]/95 backdrop-blur-md grid grid-cols-6 items-center pb-safe"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;

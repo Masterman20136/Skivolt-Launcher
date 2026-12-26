@@ -20,6 +20,7 @@ import {
   isSafeHttpUrl,
 } from '../utils/launcherLogic';
 import { downloadJsonFile } from '../utils/storage';
+import { describeModEffect } from '../utils/modEffects';
 
 interface ModsViewProps {
   installedMods: InstalledMod[];
@@ -131,7 +132,7 @@ export function ModsView({
             Built-in Mods
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm text-slate-400">
-            Browse and add mods directly inside Skivolt Launcher without visiting external sites. Your normal vanilla downloads stay clean until you turn mods on here.
+            Add and toggle mods directly inside Skivolt Launcher. Enabled mods automatically load into Skivolt World when you launch.
           </p>
         </div>
 
@@ -342,8 +343,9 @@ export function ModsView({
                     </div>
 
                     <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/[0.05]">
-                      <span className="text-xs text-slate-500 tabular-nums truncate">
-                        {releaseVer ? `Supports ${releaseVer}` : 'Multi-version'}
+                      <span className="text-xs text-emerald-300/90 tabular-nums truncate">
+                        {describeModEffect(mod)}
+                        {releaseVer ? ` · ${releaseVer}` : ''}
                       </span>
                       <button
                         type="button"
@@ -425,7 +427,7 @@ export function ModsView({
                         {mod.title}
                       </p>
                       <p className="text-xs text-slate-500 truncate tabular-nums">
-                        by {mod.author} · For {mod.targetVersion} · {mod.enabled ? 'Enabled' : 'Disabled'}
+                        by {mod.author} · {describeModEffect(mod)} · {mod.enabled ? 'Active in game' : 'Disabled'}
                       </p>
                     </div>
                   </div>

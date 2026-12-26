@@ -1,30 +1,32 @@
-# Download Skivolt Launcher
+# Desktop Download
 
-Download the real installable **Skivolt Launcher** apps from GitHub Releases — no `.zip` files and no `.bat` scripts.
+Use Skivolt Launcher right in your laptop browser, or grab the **Desktop Download** installer from GitHub Releases.
+
+For Android phones, open **[Download for Mobile](./DOWNLOAD_FOR_MOBILE.md)**.
 
 <p>
-  <a href="../../releases/latest/download/Skivolt-Launcher-Setup.exe">
-    <img src="https://img.shields.io/badge/Download_Windows_App-.EXE_Installer-2563EB?style=for-the-badge" alt="Download Skivolt Launcher Windows EXE" />
+  <a href="./DOWNLOAD_FOR_MOBILE.md">
+    <img src="https://img.shields.io/badge/Download_for_Mobile-Android_.APK-10B981?style=for-the-badge&logo=android&logoColor=white" alt="Download for Mobile" />
   </a>
-  <a href="../../releases/latest/download/Skivolt-Launcher.apk">
-    <img src="https://img.shields.io/badge/Download_Android_App-.APK_Installer-10B981?style=for-the-badge&logo=android&logoColor=white" alt="Download Skivolt Launcher Android APK" />
+  <a href="../../releases/latest/download/Skivolt-Launcher-Setup.exe">
+    <img src="https://img.shields.io/badge/Desktop_Download-Windows_.EXE-2563EB?style=for-the-badge" alt="Desktop Download" />
   </a>
 </p>
 
-## App Installers
+## Files
 
-| Platform | App File | How to Install |
+| Platform | File | Details |
 | --- | --- | --- |
-| **Desktop (Windows)** | **[Skivolt-Launcher-Setup.exe](../../releases/latest/download/Skivolt-Launcher-Setup.exe)** | Double-click `Skivolt-Launcher-Setup.exe` to install Skivolt Launcher with a desktop & Start Menu shortcut. |
-| **Mobile (Android)** | **[Skivolt-Launcher.apk](../../releases/latest/download/Skivolt-Launcher.apk)** | Open the downloaded `Skivolt-Launcher.apk` on your Android phone and tap **Install** (allow *Install unknown apps* if prompted). |
+| **Mobile (Android)** | **[Download for Mobile](./DOWNLOAD_FOR_MOBILE.md)** | Install `Skivolt-Launcher.apk` on your phone with built-in touch controls. |
+| **Desktop Download (Windows)** | **[Skivolt-Launcher-Setup.exe](../../releases/latest/download/Skivolt-Launcher-Setup.exe)** | Optional Windows desktop installer from GitHub Releases. |
 
 ## Getting a 404 Page Not Found?
 
-The direct download buttons only activate **after** GitHub Actions finishes building your first release (about 3–5 minutes after pushing):
+The release files appear **after** GitHub Actions finishes building (about 3–5 minutes after pushing):
 
-1. Open the **[Actions tab](../../actions)** and wait until **Build Skivolt Launcher Apps (EXE & APK)** shows a green checkmark.
-2. Open the **[Releases page](../../releases)** to download `Skivolt-Launcher-Setup.exe` and `Skivolt-Launcher.apk` directly.
+1. Check the **[Actions tab](../../actions)** for a green checkmark.
+2. Visit **[Releases](../../releases)** to grab the latest installer.
 
 ---
 
-*Note: Skivolt Launcher is not affiliated with Mojang AB or Microsoft. Official Minecraft game jars require a licensed Minecraft account.*
+*Skivolt Launcher is not affiliated with Mojang AB or Microsoft.*

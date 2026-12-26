@@ -1,8 +1,11 @@
 import type {
+  BlockId,
   ControlProfile,
   InstalledMod,
   InstalledVersion,
   LauncherSettings,
+  SavedMcServer,
+  SavedSoloWorld,
 } from '../types';
 import { createDefaultProfiles } from './launcherLogic';
 
@@ -11,6 +14,8 @@ const KEYS = {
   installedVersions: 'cubevolt_installed_versions_v1',
   installedMods: 'cubevolt_installed_mods_v1',
   controlProfiles: 'cubevolt_control_profiles_v1',
+  savedServers: 'skivolt_saved_servers_v1',
+  soloWorlds: 'skivolt_solo_worlds_v1',
 };
 
 export const DEFAULT_SETTINGS: LauncherSettings = {
@@ -79,6 +84,44 @@ export function loadControlProfiles(): ControlProfile[] {
 
 export function saveControlProfiles(profiles: ControlProfile[]): void {
   saveToStorage(KEYS.controlProfiles, profiles);
+}
+
+export function loadSavedServers(): SavedMcServer[] {
+  const stored = loadFromStorage<SavedMcServer[] | null>(KEYS.savedServers, null);
+  if (!Array.isArray(stored)) return [];
+  return stored;
+}
+
+export function saveSavedServers(servers: SavedMcServer[]): void {
+  saveToStorage(KEYS.savedServers, servers);
+}
+
+const SOLO_WORLD_DATA_PREFIX = 'skivolt_solo_blocks_v1_';
+
+export function loadSoloWorlds(): SavedSoloWorld[] {
+  const stored = loadFromStorage<SavedSoloWorld[] | null>(KEYS.soloWorlds, null);
+  if (!Array.isArray(stored)) return [];
+  return stored;
+}
+
+export function saveSoloWorlds(worlds: SavedSoloWorld[]): void {
+  saveToStorage(KEYS.soloWorlds, worlds);
+}
+
+export function loadSoloWorldBlocks(worldId: string): Record<string, BlockId> {
+  return loadFromStorage<Record<string, BlockId>>(`${SOLO_WORLD_DATA_PREFIX}${worldId}`, {});
+}
+
+export function saveSoloWorldBlocks(worldId: string, overrides: Record<string, BlockId>): void {
+  saveToStorage(`${SOLO_WORLD_DATA_PREFIX}${worldId}`, overrides);
+}
+
+export function deleteSoloWorldData(worldId: string): void {
+  try {
+    localStorage.removeItem(`${SOLO_WORLD_DATA_PREFIX}${worldId}`);
+  } catch {
+    // ignore
+  }
 }
 
 export function downloadJsonFile(data: unknown, filename: string): void {
