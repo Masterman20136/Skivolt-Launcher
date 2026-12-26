@@ -1,6 +1,6 @@
 # Download for Mobile — Skivolt Launcher
 
-Download the **Skivolt Launcher** Android app directly from GitHub Releases — no `.zip` files and no computer required.
+Download the latest **Skivolt Launcher** Android app directly from GitHub Releases — no `.zip` files and no computer required.
 
 <p>
   <a href="../../releases/latest/download/Skivolt-Launcher.apk">
@@ -8,25 +8,25 @@ Download the **Skivolt Launcher** Android app directly from GitHub Releases — 
   </a>
 </p>
 
+## What's New
+
+- **Clean Homescreen** with **Start** opening the interactive **Skivolt Launcher** `0–4` terminal menu.
+- **Built-in Mods That Work In-Game**: mods you enable in **Mods** automatically load into **Skivolt World** (shaders lighting, radar minimap, `Z` zoom, extra view distance, auto coordinates HUD).
+- **Automatic App Updates**: installed web apps immediately clear old cache and load the latest build on launch.
+
 ## How to Install on Android
 
-1. Tap **[Skivolt-Launcher.apk](../../releases/latest/download/Skivolt-Launcher.apk)** above to download the mobile app.
-2. Wait until the download finishes completely.
-3. Open `Skivolt-Launcher.apk` from your phone's Downloads or notification bar.
-4. Tap **Install** (if Android asks, allow *Install unknown apps* for your browser).
-5. Open **Skivolt Launcher** and wait while the world files finish downloading on first launch.
+1. If you have an older copy installed, uninstall it first.
+2. Tap **[Skivolt-Launcher.apk](../../releases/latest/download/Skivolt-Launcher.apk)** above to download the latest mobile app.
+3. Open `Skivolt-Launcher.apk` from your phone's Downloads or notification bar and tap **Install**.
+4. Open **Skivolt Launcher** and tap **Start → 3 - Launch Game → Play Skivolt World Now**.
 
-## Playing on Mobile
+## Getting a 404 or Old Version?
 
-- **Mobile Controls** load automatically on phones (D-pad, Jump, Break, Place, drag-to-look, and tap hotbar).
-- Play **Solo** with automatically saved worlds or **Multiplayer** with friends using a shared Skivolt room code.
-
-## Getting a 404 Page Not Found?
-
-The direct APK download activates after GitHub Actions finishes building your first release (about 3–5 minutes after pushing):
+The fresh `.apk` is rebuilt automatically after you push the latest code to GitHub (about 3–5 minutes):
 
 1. Open the **[Actions tab](../../actions)** and wait for the green checkmark.
-2. Open the **[Releases page](../../releases)** and download `Skivolt-Launcher.apk`.
+2. Open the **[Releases page](../../releases)** and download the newest `Skivolt-Launcher.apk`.
 
 ---
 

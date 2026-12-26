@@ -36,7 +36,7 @@ jobs:
       - name: Type-check & run unit tests
         run: |
           bun run lint
-          ./node_modules/.bin/tsx --test src/utils/launcherLogic.test.ts src/utils/worldLogic.test.ts
+          ./node_modules/.bin/tsx --test src/utils/launcherLogic.test.ts src/utils/worldLogic.test.ts src/utils/toolsLogic.test.ts src/utils/pythonLauncherGen.test.ts src/utils/modEffects.test.ts
 
       - name: Build production web bundle
         run: |
@@ -187,11 +187,11 @@ jobs:
           make_latest: "true"
           fail_on_unmatched_files: false
           body: |
-            ## Skivolt Launcher App Downloads
+            ## Skivolt Launcher App Downloads (PC & Mobile)
             - **Windows Desktop App:** `Skivolt-Launcher-Setup.exe`
             - **Android Mobile App:** `Skivolt-Launcher.apk`
 
-            No zip extraction and no `.bat` scripts required — download and install directly.
+            Includes the updated **Start** menu (`0–4`), live built-in **Mods**, and refreshed PC + mobile app experience. If you already installed an older version, uninstall it first or install this release right over it.
           files: |
             release-assets/Skivolt-Launcher-Setup.exe
             release-assets/Skivolt-Launcher.apk

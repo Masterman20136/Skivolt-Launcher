@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Copy, Download, Smartphone, X } from 'lucide-react';
+import { Check, Copy, Download, Laptop, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
 type MobileOS = 'android' | 'ios';
+type GuideTarget = 'pc' | 'android' | 'ios';
 
 const MOBILE_LABELS: Record<MobileOS, string> = {
   android: 'Android',
@@ -15,7 +16,9 @@ const GITHUB_REPO_STORAGE_KEY = 'cubevolt_github_repo_v1';
 function normalizeGitHubRepo(input: string): string | null {
   const trimmed = input.trim().replace(/\/+$/, '');
   if (!trimmed) return null;
-  const match = trimmed.match(/^(?:https?:\/\/github\.com\/)?([a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+)(?:\.git)?(?:\/.*)?$/);
+  const match = trimmed.match(
+    /^(?:https?:\/\/github\.com\/)?([a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+)(?:\.git)?(?:\/.*)?$/
+  );
   if (!match) return null;
   return `https://github.com/${match[1]}`;
 }
@@ -23,7 +26,7 @@ function normalizeGitHubRepo(input: string): string | null {
 export function DownloadSection() {
   const { isInstallable, isInstalled, isIOS, isAndroid, install } = usePWAInstall();
   const [mobileOS, setMobileOS] = useState<MobileOS>(isIOS ? 'ios' : 'android');
-  const [showGuide, setShowGuide] = useState(false);
+  const [guideTarget, setGuideTarget] = useState<GuideTarget | null>(null);
   const [githubInput, setGithubInput] = useState<string>(() => {
     try {
       return localStorage.getItem(GITHUB_REPO_STORAGE_KEY) || '';
@@ -43,6 +46,9 @@ export function DownloadSection() {
   const [copiedUrl, setCopiedUrl] = useState(false);
 
   const releasesUrl = savedRepoUrl ? `${savedRepoUrl}/releases` : null;
+  const desktopAssetUrl = savedRepoUrl
+    ? `${savedRepoUrl}/releases/latest/download/Skivolt-Launcher-Setup.exe`
+    : null;
   const mobileAssetUrl = savedRepoUrl
     ? `${savedRepoUrl}/releases/latest/download/Skivolt-Launcher.apk`
     : null;
@@ -52,6 +58,9 @@ export function DownloadSection() {
 
   const isPrivatePreviewUrl =
     typeof window !== 'undefined' && window.location.hostname.includes('ais-dev-');
+
+  const isDesktopInstalled = isInstalled && !isAndroid && !isIOS;
+  const isMobileInstalled = isInstalled && (isAndroid || isIOS);
 
   const handleSaveRepo = () => {
     const normalized = normalizeGitHubRepo(githubInput);
@@ -79,13 +88,32 @@ export function DownloadSection() {
     }
   };
 
-  const handleMobileAction = async () => {
-    if (isInstallable && (isAndroid || isIOS)) {
+  const handleInstallPC = async () => {
+    if (isInstallable) {
       await install();
       return;
     }
-    setShowGuide(true);
+    setGuideTarget('pc');
   };
+
+  const handleInstallMobile = async () => {
+    if (isInstallable) {
+      await install();
+      return;
+    }
+    setGuideTarget(mobileOS);
+  };
+
+  useEffect(() => {
+    if (!guideTarget) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setGuideTarget(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [guideTarget]);
 
   const handleCopyLink = async (url: string) => {
     try {
@@ -105,19 +133,142 @@ export function DownloadSection() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h2 id="download-apps-heading" className="text-xl md:text-2xl font-bold tracking-tight text-white">
-            Download for Mobile
+            Install Skivolt Launcher (PC & Mobile)
           </h2>
           <p className="mt-1 text-sm text-slate-400">
-            Get the Skivolt Launcher Android app via GitHub Releases — laptops can play directly right here in the browser.
+            Get the updated Skivolt Launcher with the Start menu, live built-in mods, and Skivolt World on Windows, Mac, Android, or iPhone.
           </p>
         </div>
       </div>
 
-      {/* GitHub Repo Link Input */}
-      <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#11151C] p-4">
+      {/* Two Modern Cards: PC / Laptop & Mobile */}
+      <div className="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* PC / Laptop Card */}
+        <div className="flex flex-col justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#13171F] p-5">
+          <div className="flex items-start gap-4 min-w-0">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-sky-500/12 text-sky-400 shrink-0">
+              <Laptop className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-base font-bold text-white">PC & Laptop App</h3>
+              <p className="mt-1 text-xs md:text-sm text-slate-400">
+                Install the new desktop app directly from Chrome/Edge, or download the Windows installer (<code className="text-slate-300">Skivolt-Launcher-Setup.exe</code>) from GitHub Releases.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={isDesktopInstalled}
+              onClick={handleInstallPC}
+              className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-[#06110C] transition-colors hover:bg-emerald-400 disabled:opacity-70 cursor-pointer whitespace-nowrap min-h-[44px]"
+            >
+              {isDesktopInstalled ? (
+                <>
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  <span>Installed on PC</span>
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  <span>{isInstallable ? 'Install App on PC' : 'Install on PC'}</span>
+                </>
+              )}
+            </button>
+
+            {desktopAssetUrl && (
+              <a
+                href={desktopAssetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-xs md:text-sm font-semibold text-white hover:bg-white/[0.12] transition-colors whitespace-nowrap min-h-[44px]"
+              >
+                <Download className="h-4 w-4 text-sky-300" aria-hidden="true" />
+                <span>Windows .EXE</span>
+              </a>
+            )}
+          </div>
+        </div>
+
+        {/* Mobile Card (Android & iPhone) */}
+        <div className="flex flex-col justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#13171F] p-5">
+          <div className="flex items-start gap-4 min-w-0">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-400 shrink-0">
+              <Smartphone className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-base font-bold text-white">Mobile App</h3>
+              <p className="mt-1 text-xs md:text-sm text-slate-400">
+                Install the updated app on your phone with touch controls, or grab <code className="text-slate-300">Skivolt-Launcher.apk</code> via GitHub Releases.
+              </p>
+              <div
+                className="mt-3 inline-flex rounded-lg bg-[#0C0F14] p-0.5 border border-white/[0.07]"
+                role="group"
+                aria-label="Choose mobile system"
+              >
+                {(['android', 'ios'] as MobileOS[]).map((os) => (
+                  <button
+                    key={os}
+                    type="button"
+                    onClick={() => setMobileOS(os)}
+                    className={`rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap min-h-[30px] ${
+                      mobileOS === os
+                        ? 'bg-[#222937] text-white'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {MOBILE_LABELS[os]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={isMobileInstalled}
+              onClick={handleInstallMobile}
+              className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-[#06110C] transition-colors hover:bg-emerald-400 disabled:opacity-70 cursor-pointer whitespace-nowrap min-h-[44px]"
+            >
+              {isMobileInstalled ? (
+                <>
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  <span>Installed on Phone</span>
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {isInstallable
+                      ? `Install on ${MOBILE_LABELS[mobileOS]}`
+                      : `Download for Mobile (${MOBILE_LABELS[mobileOS]})`}
+                  </span>
+                </>
+              )}
+            </button>
+
+            {mobileAssetUrl && mobileOS === 'android' && (
+              <a
+                href={mobileAssetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-xs md:text-sm font-semibold text-white hover:bg-white/[0.12] transition-colors whitespace-nowrap min-h-[44px]"
+              >
+                <Download className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+                <span>Android .APK</span>
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* GitHub Releases Link for Native EXE & APK */}
+      <div className="mt-4 rounded-xl border border-white/[0.08] bg-[#11151C] p-4">
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
           <label htmlFor="github-repo-input" className="text-xs font-medium text-slate-300 whitespace-nowrap">
-            GitHub Repo
+            GitHub Repo (EXE & APK)
           </label>
           <input
             id="github-repo-input"
@@ -153,7 +304,7 @@ export function DownloadSection() {
         {repoError && <p className="mt-2 text-xs text-red-300">{repoError}</p>}
         {savedRepoUrl ? (
           <p className="mt-2 text-xs text-emerald-400 truncate">
-            Connected to{' '}
+            Connected — download links active for Windows .EXE and Android .APK (see{' '}
             <a
               href={mobileGuideUrl ?? savedRepoUrl}
               target="_blank"
@@ -162,80 +313,17 @@ export function DownloadSection() {
             >
               DOWNLOAD_FOR_MOBILE.md
             </a>
+            ).
           </p>
         ) : (
           <p className="mt-2 text-xs text-slate-500">
-            Push Skivolt Launcher to GitHub, then paste your repo here to activate the direct Android APK download from GitHub Releases.
+            Already installed an older .EXE or .APK? Push the latest code to GitHub to rebuild fresh PC and Android installers, or install the live web app directly above.
           </p>
         )}
       </div>
 
-      {/* Mobile App Only */}
-      <div className="mt-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#13171F] p-5">
-        <div className="flex items-start gap-4 min-w-0">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-400 shrink-0">
-            <Smartphone className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-base font-bold text-white">Mobile App</h3>
-            <p className="mt-0.5 text-xs md:text-sm text-slate-400">
-              Android app installer (<code className="text-slate-300">Skivolt-Launcher.apk</code>) built via GitHub Releases with touch controls included.
-            </p>
-            <div className="mt-3 inline-flex rounded-lg bg-[#0C0F14] p-0.5 border border-white/[0.07]" role="group" aria-label="Choose mobile system">
-              {(['android', 'ios'] as MobileOS[]).map((os) => (
-                <button
-                  key={os}
-                  type="button"
-                  onClick={() => setMobileOS(os)}
-                  className={`rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap min-h-[30px] ${
-                    mobileOS === os
-                      ? 'bg-[#222937] text-white'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {MOBILE_LABELS[os]}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {mobileAssetUrl && mobileOS === 'android' ? (
-            <a
-              href={mobileAssetUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-[#06110C] transition-colors hover:bg-emerald-400 whitespace-nowrap shrink-0 min-h-[46px]"
-            >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              <span>Download Mobile (Android APK)</span>
-            </a>
-          ) : (
-            <button
-              type="button"
-              disabled={isInstalled && (isAndroid || isIOS)}
-              onClick={handleMobileAction}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-[#06110C] transition-colors hover:bg-emerald-400 disabled:opacity-70 cursor-pointer whitespace-nowrap shrink-0 min-h-[46px]"
-            >
-              {isInstalled && (isAndroid || isIOS) ? (
-                <>
-                  <Check className="h-4 w-4" aria-hidden="true" />
-                  <span>Installed on Phone</span>
-                </>
-              ) : (
-                <>
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                  <span>Download for Mobile ({MOBILE_LABELS[mobileOS]})</span>
-                </>
-              )}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Info Modal */}
-      {showGuide &&
+      {/* Install Guide Modal */}
+      {guideTarget &&
         typeof document !== 'undefined' &&
         createPortal(
           <div
@@ -243,7 +331,7 @@ export function DownloadSection() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="download-guide-title"
-            onClick={() => setShowGuide(false)}
+            onClick={() => setGuideTarget(null)}
           >
             <div
               className="w-full md:max-w-md rounded-t-2xl md:rounded-2xl border border-white/10 bg-[#141820] p-6 text-slate-100 shadow-2xl cv-panel-enter"
@@ -258,16 +346,16 @@ export function DownloadSection() {
                   />
                   <div>
                     <p className="text-xs font-medium text-emerald-400">
-                      {MOBILE_LABELS[mobileOS]}
+                      {guideTarget === 'pc' ? 'PC & Laptop' : MOBILE_LABELS[guideTarget]}
                     </p>
                     <h2 id="download-guide-title" className="text-lg font-bold text-white">
-                      Download for Mobile
+                      {guideTarget === 'pc' ? 'Install Updated PC App' : 'Download for Mobile'}
                     </h2>
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowGuide(false)}
+                  onClick={() => setGuideTarget(null)}
                   aria-label="Close download sheet"
                   className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-white cursor-pointer"
                 >
@@ -276,27 +364,38 @@ export function DownloadSection() {
               </div>
 
               <div className="mt-4 space-y-3 text-sm text-slate-300">
-                {mobileOS === 'ios' ? (
+                {guideTarget === 'ios' ? (
                   <p>
-                    On iPhone, open Skivolt Launcher in Safari, tap <strong className="text-white">Share</strong>, then tap <strong className="text-white">Add to Home Screen</strong>.
+                    On iPhone, open Skivolt Launcher in Safari, tap <strong className="text-white">Share</strong>, then tap <strong className="text-white">Add to Home Screen</strong>. Remove any old shortcut first if it still shows the previous layout.
                   </p>
+                ) : guideTarget === 'pc' ? (
+                  <>
+                    <p>
+                      To get the <strong className="text-white">new</strong> Skivolt Launcher on PC without old cache:
+                    </p>
+                    <ol className="list-decimal list-inside space-y-1.5 text-xs md:text-sm text-slate-300">
+                      <li>In Chrome or Edge, click the <strong className="text-white">Install</strong> icon in the address bar (or menu → <strong className="text-white">Save and share → Install Skivolt Launcher</strong>).</li>
+                      <li>If you already had an older copy installed, uninstall it first or press <strong className="text-white">Ctrl+Shift+R</strong> once to force refresh.</li>
+                      <li>For the standalone Windows <code className="text-emerald-300">.EXE</code>, push the latest code to GitHub so Actions builds the fresh installer.</li>
+                    </ol>
+                  </>
                 ) : (
                   <>
                     <p>
                       {isPrivatePreviewUrl
-                        ? 'The preview link requires your login session, so mobile downloads are served from GitHub Releases.'
-                        : 'Link your GitHub repo so Android phones can download the APK directly.'}
+                        ? 'The preview link requires your login session, so Android downloads are served from GitHub Releases or direct Chrome install.'
+                        : 'Get the latest updated Android app:'}
                     </p>
                     <ol className="list-decimal list-inside space-y-1.5 text-xs md:text-sm text-slate-300">
-                      <li>Push Skivolt Launcher to GitHub using the <strong className="text-white">GitHub</strong> button in chat.</li>
-                      <li>Open <code className="text-emerald-300">DOWNLOAD_FOR_MOBILE.md</code> in your repo once GitHub Actions finishes building <code className="text-emerald-300">Skivolt-Launcher.apk</code>.</li>
-                      <li>Paste your repo URL above to activate the direct download button here.</li>
+                      <li>In Chrome on Android, tap the menu (<strong className="text-white">⋮</strong>) → <strong className="text-white">Install app</strong> (uninstall any old copy first).</li>
+                      <li>Or push the latest code to GitHub so Actions rebuilds a fresh <code className="text-emerald-300">Skivolt-Launcher.apk</code> (see <code className="text-emerald-300">DOWNLOAD_FOR_MOBILE.md</code>).</li>
+                      <li>Paste your repo URL in the GitHub Repo box to show direct <code className="text-emerald-300">.EXE</code> and <code className="text-emerald-300">.APK</code> buttons.</li>
                     </ol>
                   </>
                 )}
               </div>
 
-              {releasesUrl && mobileOS === 'android' && (
+              {releasesUrl && (guideTarget === 'android' || guideTarget === 'pc') && (
                 <div className="mt-4 flex items-center gap-2 rounded-xl border border-white/[0.1] bg-[#0C0F14] px-3 py-2.5">
                   <span className="flex-1 truncate font-mono text-xs text-slate-300">
                     {releasesUrl}
@@ -314,7 +413,7 @@ export function DownloadSection() {
 
               <button
                 type="button"
-                onClick={() => setShowGuide(false)}
+                onClick={() => setGuideTarget(null)}
                 className="mt-5 w-full rounded-xl bg-emerald-500 py-2.5 text-sm font-bold text-[#06110C] hover:bg-emerald-400 transition-colors cursor-pointer min-h-[44px]"
               >
                 Got it

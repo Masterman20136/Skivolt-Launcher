@@ -1,8 +1,6 @@
-# Desktop Download
+# Download Skivolt Launcher (PC & Mobile)
 
-Use Skivolt Launcher right in your laptop browser, or grab the **Desktop Download** installer from GitHub Releases.
-
-For Android phones, open **[Download for Mobile](./DOWNLOAD_FOR_MOBILE.md)**.
+Install the latest **Skivolt Launcher** with the **Start** menu (`0–4`), live built-in mods, custom controls, and **Skivolt World** on both **PC / Windows** and **Android**.
 
 <p>
   <a href="./DOWNLOAD_FOR_MOBILE.md">
@@ -17,15 +15,14 @@ For Android phones, open **[Download for Mobile](./DOWNLOAD_FOR_MOBILE.md)**.
 
 | Platform | File | Details |
 | --- | --- | --- |
-| **Mobile (Android)** | **[Download for Mobile](./DOWNLOAD_FOR_MOBILE.md)** | Install `Skivolt-Launcher.apk` on your phone with built-in touch controls. |
-| **Desktop Download (Windows)** | **[Skivolt-Launcher-Setup.exe](../../releases/latest/download/Skivolt-Launcher-Setup.exe)** | Optional Windows desktop installer from GitHub Releases. |
+| **PC / Windows** | **[Skivolt-Launcher-Setup.exe](../../releases/latest/download/Skivolt-Launcher-Setup.exe)** | Latest desktop installer rebuilt from the current codebase. |
+| **Mobile (Android)** | **[Download for Mobile](./DOWNLOAD_FOR_MOBILE.md)** | Install `Skivolt-Launcher.apk` with built-in touch controls. |
 
-## Getting a 404 Page Not Found?
+## Updating from an Old Install
 
-The release files appear **after** GitHub Actions finishes building (about 3–5 minutes after pushing):
-
-1. Check the **[Actions tab](../../actions)** for a green checkmark.
-2. Visit **[Releases](../../releases)** to grab the latest installer.
+1. Push the latest code to GitHub so Actions builds fresh `.exe` and `.apk` files.
+2. Wait for the green checkmark in the **[Actions tab](../../actions)**.
+3. Download the latest installers from **[Releases](../../releases)**.
 
 ---
 
