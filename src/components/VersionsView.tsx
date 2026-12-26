@@ -77,11 +77,11 @@ export function VersionsView({
             Versions
           </h1>
           <p className="mt-1.5 text-sm text-slate-400">
-            Clean standard vanilla releases synced from{' '}
+            Synced with{' '}
             {manifestSource === 'mojang' || manifestSource === 'cached'
-              ? 'Mojang official servers'
-              : 'the built-in release catalog'}
-            . No Forge or loader prompts on normal downloads.
+              ? 'Mojang official releases'
+              : 'the built-in release catalog'}{' '}
+            and your local <code className="text-slate-300">.minecraft</code> downloads on PC.
           </p>
         </div>
 
@@ -92,7 +92,7 @@ export function VersionsView({
           className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/[0.12] bg-[#151A23] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1C222E] transition-colors cursor-pointer self-start md:self-auto whitespace-nowrap min-h-[42px] disabled:opacity-60"
         >
           <RefreshCw className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`} aria-hidden="true" />
-          <span>{isSyncing ? 'Checking…' : 'Refresh Catalog'}</span>
+          <span>{isSyncing ? 'Syncing…' : 'Sync Downloads'}</span>
         </button>
       </div>
 

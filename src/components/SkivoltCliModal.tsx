@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ExternalLink, Rocket, X } from 'lucide-react';
-import type { InstalledVersion, LauncherSettings, MinecraftVersion } from '../types';
+import { ExternalLink, FolderOpen, RefreshCw, Rocket, X } from 'lucide-react';
+import type { DownloadTask, InstalledVersion, LauncherSettings, MinecraftVersion } from '../types';
 import {
   detectClientPlatform,
   getLaunchTargetLabel,
@@ -14,6 +14,9 @@ interface SkivoltCliModalProps {
   versions: MinecraftVersion[];
   installedVersions: InstalledVersion[];
   latestRelease: string;
+  downloadTask: DownloadTask | null;
+  isSyncing: boolean;
+  onSyncDownloads: () => void;
   onUpdateUsername: (username: string) => void;
   onSelectVersion: (versionId: string) => void;
   onInstallVersion: (versionId: string) => void;
@@ -24,6 +27,8 @@ interface DesktopInfo {
   isDesktop: boolean;
   platform: string;
   hasOfficialLauncher?: boolean;
+  minecraftDir?: string;
+  installedCount?: number;
 }
 
 type CliStep = 'menu' | 'username' | 'select-installed' | 'install-version' | 'launch';
@@ -33,6 +38,9 @@ export function SkivoltCliModal({
   versions,
   installedVersions,
   latestRelease,
+  downloadTask,
+  isSyncing,
+  onSyncDownloads,
   onUpdateUsername,
   onSelectVersion,
   onInstallVersion,
@@ -118,6 +126,19 @@ export function SkivoltCliModal({
 
   const appendLog = (line: string) => {
     setLogs((prev) => [...prev.slice(-18), line]);
+  };
+
+  const handleOpenMinecraftFolder = async () => {
+    try {
+      const res = await fetch('/api/desktop/open-minecraft-folder', { method: 'POST' });
+      if (!res.ok) {
+        appendLog('.minecraft folder not found on this PC yet.');
+        return;
+      }
+      appendLog('Opened .minecraft downloads folder.');
+    } catch {
+      appendLog('Could not open .minecraft folder.');
+    }
   };
 
   const handleLaunchMinecraft = async () => {
@@ -321,11 +342,39 @@ export function SkivoltCliModal({
           )}
 
           {step === 'select-installed' && (
-            <div className="space-y-2">
-              <p className="text-sky-300">Installed versions:</p>
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sky-300">
+                  Synced downloads ({installedVersions.length}):
+                </p>
+                <div className="flex items-center gap-2 font-sans">
+                  <button
+                    type="button"
+                    disabled={isSyncing}
+                    onClick={() => {
+                      onSyncDownloads();
+                      appendLog('Syncing downloads…');
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-60 cursor-pointer"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${isSyncing ? 'animate-spin' : ''}`} aria-hidden="true" />
+                    <span>{isSyncing ? 'Syncing…' : 'Sync Downloads'}</span>
+                  </button>
+                  {desktopInfo.isDesktop && (
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenMinecraftFolder()}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/[0.06] px-2.5 py-1 text-xs font-semibold text-slate-200 hover:bg-white/[0.12] cursor-pointer"
+                    >
+                      <FolderOpen className="h-3 w-3" aria-hidden="true" />
+                      <span>Open Folder</span>
+                    </button>
+                  )}
+                </div>
+              </div>
               {installedVersions.length === 0 ? (
                 <p className="text-slate-400">
-                  No versions downloaded yet. Use option 2 to install one, or click latest below:
+                  No versions synced yet. Use option 2 to download one or tap Sync Downloads above:
                 </p>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
@@ -346,18 +395,60 @@ export function SkivoltCliModal({
                   ))}
                 </div>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedVersion(latestRelease);
-                  onSelectVersion(latestRelease);
-                  appendLog(`Selected version: ${latestRelease}`);
-                  setStep('menu');
-                }}
-                className="inline-block rounded-md border border-sky-400/35 bg-sky-500/10 px-2.5 py-1 text-xs text-sky-300 hover:bg-sky-500/20 cursor-pointer mr-3"
-              >
-                Use latest ({latestRelease})
-              </button>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedVersion(latestRelease);
+                    onSelectVersion(latestRelease);
+                    appendLog(`Selected version: ${latestRelease}`);
+                    setStep('menu');
+                  }}
+                  className="inline-block rounded-md border border-sky-400/35 bg-sky-500/10 px-2.5 py-1 text-xs text-sky-300 hover:bg-sky-500/20 cursor-pointer"
+                >
+                  Use latest ({latestRelease})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep('menu')}
+                  className="text-xs text-slate-400 hover:text-white underline cursor-pointer"
+                >
+                  Back to menu
+                </button>
+              </div>
+            </div>
+          )}
+
+          {step === 'install-version' && (
+            <div className="space-y-2.5">
+              <p className="text-sky-300">Available Release Versions (tap one or type ID below):</p>
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-48 overflow-y-auto pr-1">
+                {releaseVersions.map((v) => {
+                  const isSynced = installedVersions.some((inst) => inst.id === v.id);
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedVersion(v.id);
+                        onInstallVersion(v.id);
+                        appendLog(
+                          isSynced
+                            ? `Selected synced version ${v.id}.`
+                            : `Downloading ${v.id} and syncing…`
+                        );
+                      }}
+                      className={`rounded-md border px-2 py-1.5 text-xs cursor-pointer tabular-nums ${
+                        isSynced
+                          ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200'
+                          : 'border-white/12 bg-white/[0.04] text-slate-200 hover:border-emerald-400 hover:bg-emerald-500/15 hover:text-emerald-200'
+                      }`}
+                    >
+                      {v.id}
+                    </button>
+                  );
+                })}
+              </div>
               <button
                 type="button"
                 onClick={() => setStep('menu')}
@@ -368,33 +459,22 @@ export function SkivoltCliModal({
             </div>
           )}
 
-          {step === 'install-version' && (
-            <div className="space-y-2">
-              <p className="text-sky-300">Available Release Versions (tap one or type ID below):</p>
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-48 overflow-y-auto pr-1">
-                {releaseVersions.map((v) => (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedVersion(v.id);
-                      onInstallVersion(v.id);
-                      appendLog(`Installing ${v.id}... Please wait.`);
-                      setStep('menu');
-                    }}
-                    className="rounded-md border border-white/12 bg-white/[0.04] px-2 py-1.5 text-xs text-slate-200 hover:border-emerald-400 hover:bg-emerald-500/15 hover:text-emerald-200 cursor-pointer tabular-nums"
-                  >
-                    {v.id}
-                  </button>
-                ))}
+          {downloadTask && (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.07] p-3 space-y-1.5 font-sans">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-white">
+                  Syncing Minecraft {downloadTask.versionId}…
+                </span>
+                <span className="font-mono text-emerald-300 tabular-nums">
+                  {Math.round(downloadTask.progress)}%
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setStep('menu')}
-                className="text-xs text-slate-400 hover:text-white underline cursor-pointer"
-              >
-                Back to menu
-              </button>
+              <progress
+                max={100}
+                value={Math.min(100, Math.max(0, Math.round(downloadTask.progress)))}
+                aria-label={`Syncing Minecraft ${downloadTask.versionId}`}
+                className="block h-1.5 w-full overflow-hidden rounded-full bg-white/10 accent-emerald-400 [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-white/10 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-emerald-400 [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-emerald-400"
+              />
             </div>
           )}
 

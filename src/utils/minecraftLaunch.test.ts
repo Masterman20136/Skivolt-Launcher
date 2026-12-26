@@ -6,6 +6,7 @@ import {
   getMinecraftLaunchUrl,
   getOfficialMinecraftDownloadUrl,
   isMobilePlatform,
+  mergeInstalledVersions,
 } from './minecraftLaunch.ts';
 
 test('detectClientPlatform identifies electron, android, ios, and desktop web accurately', () => {
@@ -46,4 +47,22 @@ test('getLaunchTargetLabel gives clear names per device', () => {
   assert.equal(getLaunchTargetLabel('ios'), 'Minecraft App');
   assert.equal(getLaunchTargetLabel('electron'), 'Minecraft Launcher');
   assert.equal(getLaunchTargetLabel('desktop-web'), 'Minecraft Launcher');
+});
+
+test('mergeInstalledVersions merges scanned desktop downloads and preserves play history', () => {
+  const existing = [
+    { id: '1.21.4', playCount: 5, lastPlayedAt: '2026-01-01T00:00:00Z', sizeBytes: 100 },
+    { id: '1.20.1', playCount: 2, lastPlayedAt: null, sizeBytes: 200 },
+  ];
+  const scanned = [
+    { id: '1.21.4', playCount: 0, lastPlayedAt: null, sizeBytes: 26000000 },
+    { id: '1.21.5', playCount: 0, lastPlayedAt: null, sizeBytes: 27000000 },
+  ];
+  const merged = mergeInstalledVersions(existing, scanned);
+  assert.equal(merged.length, 3);
+  assert.equal(merged[0].id, '1.21.4');
+  assert.equal(merged[0].playCount, 5);
+  assert.equal(merged[0].sizeBytes, 26000000);
+  assert.equal(merged[1].id, '1.21.5');
+  assert.equal(merged[2].id, '1.20.1');
 });

@@ -490,6 +490,78 @@ async function installEngine(engineId) {
   }
 }
 
+const os = require('os');
+
+function getMinecraftDirectory() {
+  if (process.platform === 'win32') {
+    return path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), '.minecraft');
+  }
+  if (process.platform === 'darwin') {
+    return path.join(os.homedir(), 'Library', 'Application Support', 'minecraft');
+  }
+  return path.join(os.homedir(), '.minecraft');
+}
+
+function scanInstalledMinecraftVersions() {
+  const versionsDir = path.join(getMinecraftDirectory(), 'versions');
+  if (!fs.existsSync(versionsDir)) return [];
+  let entries;
+  try {
+    entries = fs.readdirSync(versionsDir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const results = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const id = entry.name;
+    if (!VERSION_ID_REGEX.test(id)) continue;
+    const jsonPath = path.join(versionsDir, id, `${id}.json`);
+    if (!fs.existsSync(jsonPath)) continue;
+    const jarPath = path.join(versionsDir, id, `${id}.jar`);
+    let sizeBytes = 0;
+    let installedAt = new Date().toISOString();
+    let releaseTime = installedAt;
+    let type = 'release';
+    let javaVersion = 21;
+    try {
+      const stat = fs.statSync(fs.existsSync(jarPath) ? jarPath : jsonPath);
+      sizeBytes = fs.existsSync(jarPath) ? stat.size : 0;
+      installedAt = stat.mtime.toISOString();
+    } catch {
+      // ignore stat errors
+    }
+    try {
+      const meta = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+      if (meta && typeof meta === 'object') {
+        if (meta.type === 'snapshot' || meta.type === 'release' || meta.type === 'old_beta' || meta.type === 'old_alpha') {
+          type = meta.type;
+        }
+        if (typeof meta.releaseTime === 'string') releaseTime = meta.releaseTime;
+        if (meta.javaVersion && typeof meta.javaVersion.majorVersion === 'number') {
+          javaVersion = meta.javaVersion.majorVersion;
+        }
+      }
+    } catch {
+      // ignore malformed json
+    }
+    results.push({
+      id,
+      type,
+      installedAt,
+      sizeBytes,
+      javaVersion,
+      clientUrl: null,
+      sha1: null,
+      releaseTime,
+      playCount: 0,
+      lastPlayedAt: null,
+    });
+  }
+  results.sort((a, b) => Date.parse(b.releaseTime || b.installedAt) - Date.parse(a.releaseTime || a.installedAt));
+  return results;
+}
+
 function findOfficialMinecraftLauncher() {
   if (process.platform === 'win32') {
     const candidates = [
@@ -585,13 +657,40 @@ function startLocalServer() {
         }
         if (pathname === '/api/desktop/info' && req.method === 'GET') {
           const pythonCommand = await detectPythonCommand();
+          const installed = scanInstalledMinecraftVersions();
           sendJson(res, 200, {
             isDesktop: true,
             platform: process.platform,
             hasPython: Boolean(pythonCommand),
             pythonCommand,
             hasOfficialLauncher: Boolean(findOfficialMinecraftLauncher()),
+            minecraftDir: getMinecraftDirectory(),
+            installedCount: installed.length,
           });
+          return;
+        }
+        if (pathname === '/api/desktop/minecraft/installed' && req.method === 'GET') {
+          const versions = scanInstalledMinecraftVersions();
+          sendJson(res, 200, {
+            isDesktop: true,
+            minecraftDir: getMinecraftDirectory(),
+            versions,
+          });
+          return;
+        }
+        if (pathname === '/api/desktop/open-minecraft-folder' && req.method === 'POST') {
+          const versionsDir = path.join(getMinecraftDirectory(), 'versions');
+          const targetDir = fs.existsSync(versionsDir) ? versionsDir : getMinecraftDirectory();
+          if (!fs.existsSync(targetDir)) {
+            sendJson(res, 404, { error: '.minecraft folder was not found on this PC yet.' });
+            return;
+          }
+          const openErr = await shell.openPath(targetDir);
+          if (openErr) {
+            sendJson(res, 500, { error: openErr });
+            return;
+          }
+          sendJson(res, 200, { ok: true, path: targetDir });
           return;
         }
         if (pathname === '/api/desktop/open-official-launcher' && req.method === 'POST') {

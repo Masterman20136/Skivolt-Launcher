@@ -715,6 +715,10 @@ async function startServer() {
     res.json({ isDesktop: false, platform: 'web', hasPython: false });
   });
 
+  app.get('/api/desktop/minecraft/installed', (_req, res) => {
+    res.json({ isDesktop: false, minecraftDir: null, versions: [] });
+  });
+
   app.get('/api/minecraft/versions', async (_req, res) => {
     const data = await fetchManifest();
     res.json(data);

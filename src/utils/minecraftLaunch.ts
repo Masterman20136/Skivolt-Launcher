@@ -55,3 +55,31 @@ export function triggerMinecraftLaunch(platform: ClientPlatform): string {
   }
   return url;
 }
+
+export interface MinimalInstalledVersion {
+  id: string;
+  playCount: number;
+  lastPlayedAt: string | null;
+  sizeBytes: number;
+}
+
+export function mergeInstalledVersions<T extends MinimalInstalledVersion>(
+  existing: T[],
+  scanned: T[]
+): T[] {
+  if (scanned.length === 0) return existing;
+  const existingMap = new Map(existing.map((v) => [v.id, v]));
+  const merged = scanned.map((item) => {
+    const prev = existingMap.get(item.id);
+    if (!prev) return item;
+    existingMap.delete(item.id);
+    return {
+      ...prev,
+      ...item,
+      sizeBytes: item.sizeBytes > 0 ? item.sizeBytes : prev.sizeBytes,
+      playCount: prev.playCount,
+      lastPlayedAt: prev.lastPlayedAt,
+    };
+  });
+  return [...merged, ...existingMap.values()];
+}

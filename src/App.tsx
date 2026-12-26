@@ -34,6 +34,7 @@ import {
   toggleModEnabled,
   toggleModInstalled,
 } from './utils/launcherLogic';
+import { mergeInstalledVersions } from './utils/minecraftLaunch';
 import {
   clearAllLauncherStorage,
   DEFAULT_SETTINGS,
@@ -114,14 +115,29 @@ export default function App() {
   const syncManifest = useCallback(
     async (notify = false) => {
       setIsSyncing(true);
+      let desktopSyncedCount = 0;
       try {
-        const res = await fetch('/api/minecraft/versions');
-        if (!res.ok) throw new Error('Manifest unavailable');
-        const data = (await res.json()) as VersionManifestResponse;
+        const [manifestRes, desktopRes] = await Promise.all([
+          fetch('/api/minecraft/versions'),
+          fetch('/api/desktop/minecraft/installed').catch(() => null),
+        ]);
+        if (!manifestRes.ok) throw new Error('Manifest unavailable');
+        const data = (await manifestRes.json()) as VersionManifestResponse;
         setVersions(data.versions);
         setLatestRelease(data.latest.release);
         setLatestSnapshot(data.latest.snapshot);
         setManifestSource(data.source);
+
+        if (desktopRes && desktopRes.ok) {
+          const desktopData = (await desktopRes.json()) as {
+            isDesktop?: boolean;
+            versions?: InstalledVersion[];
+          };
+          if (desktopData.isDesktop && Array.isArray(desktopData.versions)) {
+            desktopSyncedCount = desktopData.versions.length;
+            setInstalledVersions((prev) => mergeInstalledVersions(prev, desktopData.versions!));
+          }
+        }
 
         setSettings((prev) => {
           if (!prev.selectedVersionId || prev.autoUpdateLatest) {
@@ -131,7 +147,11 @@ export default function App() {
         });
 
         if (notify) {
-          showToast(`Synced — Latest release is Minecraft ${data.latest.release}`);
+          showToast(
+            desktopSyncedCount > 0
+              ? `Synced ${desktopSyncedCount} installed + latest Minecraft ${data.latest.release}`
+              : `Synced — Latest release is Minecraft ${data.latest.release}`
+          );
         }
       } catch {
         if (notify) {
@@ -523,6 +543,9 @@ export default function App() {
           versions={versions}
           installedVersions={installedVersions}
           latestRelease={latestRelease}
+          downloadTask={downloadTask}
+          isSyncing={isSyncing}
+          onSyncDownloads={() => void syncManifest(true)}
           onUpdateUsername={(username) => handleUpdateSettings({ username })}
           onSelectVersion={(id) =>
             handleUpdateSettings({ selectedVersionId: id, autoUpdateLatest: id === latestRelease })
@@ -531,7 +554,7 @@ export default function App() {
             const alreadyInstalled = installedVersions.some((v) => v.id === id);
             if (alreadyInstalled) {
               handleUpdateSettings({ selectedVersionId: id, autoUpdateLatest: id === latestRelease });
-              showToast(`Minecraft ${id} is already installed — choose option 3 to Launch Game`);
+              showToast(`Minecraft ${id} is already synced — choose option 3 to Launch Game`);
             } else {
               void handleDownloadOrPlay(id);
             }
