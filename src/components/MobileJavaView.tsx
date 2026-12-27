@@ -35,7 +35,7 @@ interface LatestManifestInfo {
 }
 
 const DESKTOP_BLOCK_MESSAGE =
-  'Mobile Download is for Android phones only — you are on a desktop. Use Setup Guide (Desktop Download) instead.';
+  'DOWNLOAD FOR MOBILE is for Android phones only — you are on a desktop. Use Setup Guide (DOWNLOAD FOR DESKTOP) instead.';
 
 export function MobileJavaView({
   options,
@@ -138,7 +138,7 @@ export function MobileJavaView({
         <div className="flex items-center gap-2 text-[#4ade80]">
           <Smartphone className="w-5 h-5 shrink-0" />
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#e6edf3]">
-            Mobile Download
+            DOWNLOAD FOR MOBILE
           </h2>
         </div>
         <p className="text-sm text-[#93a1b3]">
@@ -159,7 +159,7 @@ export function MobileJavaView({
                 This section is for mobile only
               </p>
               <p className="text-xs text-[#cbd5e1] leading-relaxed">
-                You are on a desktop browser, so mobile downloading is blocked here. Open <strong className="text-[#e6edf3]">Setup Guide (Desktop Download)</strong> to run Minecraft on your PC.
+                You are on a desktop browser, so mobile downloading is blocked here. Open <strong className="text-[#e6edf3]">Setup Guide (DOWNLOAD FOR DESKTOP)</strong> to run Minecraft on your PC.
               </p>
             </div>
           </div>
@@ -168,7 +168,7 @@ export function MobileJavaView({
             onClick={() => onNavigate('launcher')}
             className="px-3.5 py-2 rounded-md text-xs font-medium bg-[#19212c] hover:bg-[#222c3b] text-[#e6edf3] border border-[#324054] transition-colors whitespace-nowrap shrink-0 self-start sm:self-center cursor-pointer"
           >
-            Go to Desktop Download
+            DOWNLOAD FOR DESKTOP
           </button>
         </div>
       )}
@@ -273,7 +273,7 @@ export function MobileJavaView({
                 </div>
 
                 <p className="text-xs text-[#cbd5e1] leading-relaxed pt-2 border-t border-[#1f2937]">
-                  Web browsers cannot install an Android app or open Minecraft&apos;s 3D game window directly inside this tab. To install <strong className="text-[#e6edf3]">SkivoltLauncher.apk</strong> on your phone with no <span className="font-mono">.zip</span> file, push this project to GitHub, run the <strong className="text-[#e6edf3]">Actions</strong> workflow once, then tap <strong className="text-[#e6edf3]">Releases → SkivoltLauncher.apk</strong> on the right side of your GitHub repo page.
+                  Web browsers cannot install an Android app or open Minecraft&apos;s 3D game window directly inside this tab. To install <strong className="text-[#e6edf3]">DOWNLOAD_FOR_MOBILE.apk</strong> on your phone with no <span className="font-mono">.zip</span> file, push this project to GitHub, run the <strong className="text-[#e6edf3]">Actions</strong> workflow once, then tap <strong className="text-[#e6edf3]">Releases → DOWNLOAD_FOR_MOBILE.apk</strong> on the right side of your GitHub repo page.
                 </p>
               </div>
             )}
@@ -289,7 +289,7 @@ export function MobileJavaView({
         <ol className="list-decimal list-inside space-y-1.5 text-sm text-[#cbd5e1]">
           <li>Open your repo on GitHub and click the <strong className="text-[#e6edf3]">Actions</strong> tab (not <span className="font-mono text-[#e6edf3]">&lt;&gt; Code</span>).</li>
           <li>Click <strong className="text-[#e6edf3]">Build Skivolt Launcher Android APK → Run workflow</strong>.</li>
-          <li>Go back to your repo home page, open <strong className="text-[#e6edf3]">Releases</strong> on the right, and tap <strong className="text-[#e6edf3]">SkivoltLauncher.apk</strong> directly on your phone to install.</li>
+          <li>Go back to your repo home page, open <strong className="text-[#e6edf3]">Releases</strong> on the right, and tap <strong className="text-[#e6edf3]">DOWNLOAD_FOR_MOBILE.apk</strong> directly on your phone to install.</li>
         </ol>
         <p className="text-xs text-[#8392a6] pt-1">
           The app downloads <span className="font-mono text-[#cbd5e1]">libgl4es.so</span> from the build and fetches Minecraft files on your phone; to run the 3D world, add ARM64 <span className="font-mono text-[#cbd5e1]">libjvm.so</span> and <span className="font-mono text-[#cbd5e1]">liblwjgl.so</span> inside the app.

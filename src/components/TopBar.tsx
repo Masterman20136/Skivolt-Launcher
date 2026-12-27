@@ -8,12 +8,12 @@ interface TopBarProps {
 }
 
 const VIEW_TITLES: Record<NavView, string> = {
-  launcher: 'Setup Guide (Desktop Download)',
+  launcher: 'Setup Guide (DOWNLOAD FOR DESKTOP)',
   versions: 'Versions',
   mods: 'Mods',
   profiles: 'Profiles',
   script: 'Script & Copy',
-  mobile: 'Mobile Download',
+  mobile: 'DOWNLOAD FOR MOBILE',
   console: 'Console',
 };
 

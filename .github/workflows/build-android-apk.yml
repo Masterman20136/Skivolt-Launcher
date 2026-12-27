@@ -50,18 +50,21 @@ jobs:
         run: |
           mkdir -p app/src/main/jniLibs/arm64-v8a
           gradle assembleDebug --no-daemon --stacktrace
-          cp app/build/outputs/apk/debug/app-debug.apk ../SkivoltLauncher.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../DOWNLOAD_FOR_MOBILE.apk
+          cp ../skivolt_launcher.py ../DOWNLOAD_FOR_DESKTOP.py
 
-      - name: Publish Mobile APK & Desktop Script to GitHub Releases
+      - name: Publish DOWNLOAD FOR DESKTOP & DOWNLOAD FOR MOBILE to Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           name: Skivolt Launcher Downloads
           body: |
-            Direct downloads (no .zip files):
-            - **Mobile (Android):** Tap `SkivoltLauncher.apk` below on your Android phone to install.
-            - **Desktop (Windows):** Download `skivolt_launcher.py` below and run `py "$HOME\Downloads\skivolt_launcher.py"` in PowerShell.
+            ### DOWNLOAD FOR DESKTOP
+            Download **`DOWNLOAD_FOR_DESKTOP.py`** below and run `py "$HOME\Downloads\DOWNLOAD_FOR_DESKTOP.py"` in PowerShell.
+
+            ### DOWNLOAD FOR MOBILE
+            Tap **`DOWNLOAD_FOR_MOBILE.apk`** below on your Android phone to install (no `.zip` needed).
           files: |
-            SkivoltLauncher.apk
-            skivolt_launcher.py
+            DOWNLOAD_FOR_DESKTOP.py
+            DOWNLOAD_FOR_MOBILE.apk
           make_latest: true

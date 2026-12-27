@@ -1,28 +1,19 @@
 # Skivolt Launcher
 
-Minecraft Java launcher for **Windows (Desktop)** and **Android (Mobile)**.
+## DOWNLOAD FOR DESKTOP
+- **Direct file:** [`DOWNLOAD_FOR_DESKTOP.py`](../../releases/latest/download/DOWNLOAD_FOR_DESKTOP.py) (also in the repo root as `skivolt_launcher.py`)
+- **How to run (Windows PowerShell):**
+  ```powershell
+  py -m pip install minecraft-launcher-lib
+  py "$HOME\Downloads\DOWNLOAD_FOR_DESKTOP.py"
+  ```
+- Requires **Java 25** and **Python 3.10+**.
 
 ---
 
-## Downloads (No `.zip` files)
+## DOWNLOAD FOR MOBILE
+- **Direct file:** [`DOWNLOAD_FOR_MOBILE.apk`](../../releases/latest/download/DOWNLOAD_FOR_MOBILE.apk) *(Android phone only — no `.zip`)*
+- Tap `DOWNLOAD_FOR_MOBILE.apk` on your Android phone to install directly.
+- If the link isn't active yet, open the **Actions** tab → **Build Skivolt Launcher Android APK** → wait for the green checkmark (`✓`), then refresh this page (or open **Releases** on the right side).
 
-### 📱 Mobile Download (Android APK)
-Go to the **Releases** section on the right side of this GitHub page (or click **Actions → Build Skivolt Launcher Android APK** if the build hasn't finished yet) and tap:
-- **`SkivoltLauncher.apk`** — direct Android installer (no `.zip`).
-
-> Note: To run Minecraft's 3D world inside the Android app, you also need ARM64 `libjvm.so` and `liblwjgl.so` added via **Import Runtime .zip** inside the app.
-
-### 💻 Desktop Download (Windows Python)
-Download **`skivolt_launcher.py`** from **Releases** (or open `skivolt_launcher.py` above and click **Raw → Save As**).
-
-Then run in PowerShell:
-```powershell
-py -m pip install minecraft-launcher-lib
-py "$HOME\Downloads\skivolt_launcher.py"
-```
-Requires **Java 25** and **Python 3.10+**.
-
----
-
-## Why was there a red `×` on GitHub?
-The GitHub Actions workflow (`Build Skivolt Launcher Android APK`) failed before publishing the Release. After pushing the latest fix, open the **Actions** tab to confirm it turns green (✅), then refresh this page to see **Releases → `SkivoltLauncher.apk` & `skivolt_launcher.py`**.
+> Note: To run Minecraft's 3D world inside the Android app, ARM64 `libjvm.so` and `liblwjgl.so` are still needed via **Import Runtime .zip** inside the app.

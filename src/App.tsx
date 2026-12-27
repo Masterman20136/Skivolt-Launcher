@@ -549,7 +549,7 @@ export default function App() {
       setActiveView(view);
       if (view === 'mobile' && isDesktopDevice()) {
         showToast(
-          'Mobile Download is for Android phones only — use Setup Guide (Desktop Download) on desktop.',
+          'DOWNLOAD FOR MOBILE is for Android phones only — use Setup Guide (DOWNLOAD FOR DESKTOP) on desktop.',
           'error'
         );
       }

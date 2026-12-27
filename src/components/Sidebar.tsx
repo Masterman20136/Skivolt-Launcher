@@ -20,12 +20,12 @@ interface SidebarProps {
 }
 
 const NAV_ITEMS: { id: NavView; label: string; icon: typeof Play }[] = [
-  { id: 'launcher', label: 'Setup Guide (Desktop Download)', icon: Play },
+  { id: 'launcher', label: 'Setup Guide (DOWNLOAD FOR DESKTOP)', icon: Play },
   { id: 'versions', label: 'Versions', icon: Layers },
   { id: 'mods', label: 'Mods', icon: Package },
   { id: 'profiles', label: 'Profiles', icon: User },
   { id: 'script', label: 'Script & Copy', icon: FileCode2 },
-  { id: 'mobile', label: 'Mobile Download', icon: Smartphone },
+  { id: 'mobile', label: 'DOWNLOAD FOR MOBILE', icon: Smartphone },
   { id: 'console', label: 'Console', icon: Terminal },
 ];
 
