@@ -1005,7 +1005,8 @@ public final class RuntimeInstaller {
         if (rules == null || rules.length() == 0) return true;
         boolean allowed = false;
         for (int i = 0; i < rules.length(); i++) {
-            JSONObject rule = rules.getJSONObject(i);
+            JSONObject rule = rules.optJSONObject(i);
+            if (rule == null) continue;
             String action = rule.optString("action", "allow");
             JSONObject os = rule.optJSONObject("os");
             if (os == null) {
