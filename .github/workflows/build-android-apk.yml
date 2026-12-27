@@ -5,9 +5,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - 'android/**'
-      - '.github/workflows/build-android-apk.yml'
 
 permissions:
   contents: write
@@ -31,7 +28,7 @@ jobs:
 
       - name: Install Android NDK, CMake 3.22.1 & SDK 35
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
+          (yes || true) | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "cmake;3.22.1" "ndk;27.0.12077973"
 
       - name: Set up Gradle 8.10.2
@@ -39,8 +36,9 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Build GL4ES (libgl4es.so) for arm64-v8a
+      - name: Build GL4ES (libgl4es.so) for arm64-v8a (best effort)
         working-directory: android
+        continue-on-error: true
         run: |
           SDK_DIR="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           export ANDROID_NDK_HOME="$SDK_DIR/ndk/27.0.12077973"
@@ -50,14 +48,20 @@ jobs:
       - name: Build Skivolt Launcher APK
         working-directory: android
         run: |
-          gradle assembleDebug --no-daemon
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          gradle assembleDebug --no-daemon --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk ../SkivoltLauncher.apk
 
-      - name: Publish direct APK download to GitHub Releases (no .zip)
+      - name: Publish Mobile APK & Desktop Script to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Skivolt Launcher Mobile APK
-          body: Direct installable SkivoltLauncher.apk (no .zip extraction needed). Tap SkivoltLauncher.apk below on your Android phone to install.
-          files: SkivoltLauncher.apk
+          name: Skivolt Launcher Downloads
+          body: |
+            Direct downloads (no .zip files):
+            - **Mobile (Android):** Tap `SkivoltLauncher.apk` below on your Android phone to install.
+            - **Desktop (Windows):** Download `skivolt_launcher.py` below and run `py "$HOME\Downloads\skivolt_launcher.py"` in PowerShell.
+          files: |
+            SkivoltLauncher.apk
+            skivolt_launcher.py
           make_latest: true

@@ -2,8 +2,7 @@
 set -euo pipefail
 
 # Builds Skivolt Launcher's standalone ARM64 OpenGL-to-GLES bridge (libgl4es.so)
-# and prints the exact layout for your jniLibs/arm64-v8a/ runtime bundle.
-# Run on Linux, macOS, WSL2, or a GitHub Actions runner with Android NDK installed.
+# and copies it into app/src/main/jniLibs/arm64-v8a/.
 
 : "${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME to your Android NDK path first}"
 
@@ -26,11 +25,13 @@ cmake -S "$WORK_DIR/gl4es" -B "$WORK_DIR/gl4es-build" \
   -DCMAKE_BUILD_TYPE=Release
 
 cmake --build "$WORK_DIR/gl4es-build" -j"$(nproc)"
-cp "$WORK_DIR/gl4es-build/lib/libGL.so" "$OUT_DIR/libgl4es.so"
 
-echo "2) Add your ARM64 OpenJDK & LWJGL3 native binaries:"
-echo "   - OpenJDK 21/17 Android ARM64 -> $OUT_DIR/libjvm.so (+ runtime .zip for Import Runtime .zip)"
-echo "   - LWJGL3 Android ARM64        -> $OUT_DIR/liblwjgl.so"
-echo ""
-echo "Done! libgl4es.so copied to: $OUT_DIR/libgl4es.so"
+GL_SO="$(find "$WORK_DIR/gl4es-build" -type f -name 'libGL.so*' | head -n 1 || true)"
+if [ -z "$GL_SO" ]; then
+  echo "ERROR: libGL.so not found after GL4ES build"
+  exit 1
+fi
+
+cp "$GL_SO" "$OUT_DIR/libgl4es.so"
+echo "Copied $GL_SO -> $OUT_DIR/libgl4es.so"
 ls -lh "$OUT_DIR"
