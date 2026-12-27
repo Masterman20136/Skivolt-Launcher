@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  Download,
   Loader2,
   Monitor,
   Play,
@@ -203,33 +204,49 @@ export function MobileJavaView({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleLaunchMobile}
-          aria-disabled={isDesktop || status === 'checking'}
-          className={`w-full inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-4 rounded-lg text-sm sm:text-base font-semibold whitespace-nowrap transition-colors ${
-            isDesktop
-              ? 'bg-[#19212c] text-[#8392a6] border border-[#2f3d50] cursor-not-allowed'
-              : 'bg-[#16a34a] hover:bg-[#15803d] text-white cursor-pointer'
-          } ${status === 'checking' ? 'opacity-65' : ''}`}
-        >
-          {status === 'checking' ? (
-            <>
-              <Loader2 className="w-5 h-5 animate-spin shrink-0" />
-              <span>Checking Latest Minecraft Files...</span>
-            </>
-          ) : isDesktop ? (
-            <>
-              <Monitor className="w-5 h-5 shrink-0" />
-              <span>Mobile Only — Blocked on Desktop</span>
-            </>
-          ) : (
-            <>
-              <Play className="w-5 h-5 shrink-0 fill-current" />
-              <span>Launch Minecraft (Latest)</span>
-            </>
-          )}
-        </button>
+        {isDesktop ? (
+          <button
+            type="button"
+            onClick={handleLaunchMobile}
+            aria-disabled="true"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-4 rounded-lg text-sm sm:text-base font-semibold whitespace-nowrap bg-[#19212c] text-[#8392a6] border border-[#2f3d50] cursor-not-allowed transition-colors"
+          >
+            <Monitor className="w-5 h-5 shrink-0" />
+            <span>Mobile Only — Blocked on Desktop</span>
+          </button>
+        ) : (
+          <div className="space-y-3">
+            <a
+              href="/DOWNLOAD_FOR_MOBILE.apk"
+              download="DOWNLOAD_FOR_MOBILE.apk"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-4 rounded-lg text-sm sm:text-base font-semibold whitespace-nowrap bg-[#16a34a] hover:bg-[#15803d] text-white transition-colors"
+            >
+              <Download className="w-5 h-5 shrink-0" />
+              <span>Download Skivolt App (.apk)</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={handleLaunchMobile}
+              aria-disabled={status === 'checking'}
+              className={`w-full inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-3 rounded-lg text-sm font-semibold whitespace-nowrap bg-[#19212c] hover:bg-[#222c3b] text-[#e6edf3] border border-[#324054] transition-colors cursor-pointer ${
+                status === 'checking' ? 'opacity-65' : ''
+              }`}
+            >
+              {status === 'checking' ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  <span>Checking Latest Minecraft Files...</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4 shrink-0 fill-current text-[#4ade80]" />
+                  <span>Launch Minecraft (Latest)</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
 
         {!isDesktop && status !== 'idle' && (
           <div className="space-y-3">
@@ -273,7 +290,7 @@ export function MobileJavaView({
                 </div>
 
                 <p className="text-xs text-[#cbd5e1] leading-relaxed pt-2 border-t border-[#1f2937]">
-                  Web browsers cannot install an Android app or open Minecraft&apos;s 3D game window directly inside this tab. To install <strong className="text-[#e6edf3]">DOWNLOAD_FOR_MOBILE.apk</strong> on your phone with no <span className="font-mono">.zip</span> file, push this project to GitHub, run the <strong className="text-[#e6edf3]">Actions</strong> workflow once, then tap <strong className="text-[#e6edf3]">Releases → DOWNLOAD_FOR_MOBILE.apk</strong> on the right side of your GitHub repo page.
+                  Tap <strong className="text-[#e6edf3]">Download Skivolt App (.apk)</strong> above to install <strong className="text-[#e6edf3]">DOWNLOAD_FOR_MOBILE.apk</strong> directly on your Android phone — no <span className="font-mono">.zip</span> file and no code needed.
                 </p>
               </div>
             )}
@@ -281,18 +298,18 @@ export function MobileJavaView({
         )}
       </section>
 
-      {/* Short honest GitHub APK guide (no zip, no code) */}
+      {/* Honest install summary (no zip, no code) */}
       <section className="rounded-lg border border-[#242f3d] bg-[#131922] p-5 space-y-2.5">
         <h3 className="text-sm font-semibold text-[#e6edf3]">
-          Where to get the Android app (no .zip file)
+          Direct Android App Ready (no .zip file)
         </h3>
         <ol className="list-decimal list-inside space-y-1.5 text-sm text-[#cbd5e1]">
-          <li>Open your repo on GitHub and click the <strong className="text-[#e6edf3]">Actions</strong> tab (not <span className="font-mono text-[#e6edf3]">&lt;&gt; Code</span>).</li>
-          <li>Click <strong className="text-[#e6edf3]">Build Skivolt Launcher Android APK → Run workflow</strong>.</li>
-          <li>Go back to your repo home page, open <strong className="text-[#e6edf3]">Releases</strong> on the right, and tap <strong className="text-[#e6edf3]">DOWNLOAD_FOR_MOBILE.apk</strong> directly on your phone to install.</li>
+          <li>On your Android phone, tap <strong className="text-[#e6edf3]">Download Skivolt App (.apk)</strong> above (or open <span className="font-mono text-[#e6edf3]">DOWNLOAD_FOR_MOBILE.apk</span> directly in your GitHub repo files list).</li>
+          <li>Tap the downloaded file to install <strong className="text-[#e6edf3]">Skivolt Launcher</strong> (allow &ldquo;Install unknown apps&rdquo; if Android asks).</li>
+          <li>To install this dashboard itself on Desktop or iPhone too, tap <strong className="text-[#e6edf3]">Install App</strong> in the top bar.</li>
         </ol>
         <p className="text-xs text-[#8392a6] pt-1">
-          The app downloads <span className="font-mono text-[#cbd5e1]">libgl4es.so</span> from the build and fetches Minecraft files on your phone; to run the 3D world, add ARM64 <span className="font-mono text-[#cbd5e1]">libjvm.so</span> and <span className="font-mono text-[#cbd5e1]">liblwjgl.so</span> inside the app.
+          The APK installs right away and downloads Minecraft&apos;s official files on your phone; booting the 3D world still requires ARM64 <span className="font-mono text-[#cbd5e1]">libjvm.so</span> and <span className="font-mono text-[#cbd5e1]">liblwjgl.so</span> via the app&apos;s runtime import option.
         </p>
       </section>
     </div>
