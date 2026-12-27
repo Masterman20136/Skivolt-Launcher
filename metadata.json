@@ -1,0 +1,6 @@
+{
+  "name": "Skivolt Launcher",
+  "description": "Interactive Minecraft launcher workbench and Python script studio for Skivolt Launcher with one-click copy, version management, profiles, and terminal preview.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
