@@ -37,6 +37,7 @@ import {
   loadLauncherState,
   saveLauncherState,
 } from './utils/storage';
+import { isDesktopDevice } from './utils/device';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { LauncherView } from './components/LauncherView';
@@ -45,7 +46,6 @@ import { ModsView } from './components/ModsView';
 import { ProfilesView } from './components/ProfilesView';
 import { ScriptView } from './components/ScriptView';
 import { MobileJavaView } from './components/MobileJavaView';
-import { DownloadsView } from './components/DownloadsView';
 import { ConsoleView } from './components/ConsoleView';
 import { Toast, ToastMessage } from './components/Toast';
 
@@ -544,11 +544,24 @@ export default function App() {
     );
   }, [launcherState.options.username, launcherState.selectedVersion]);
 
+  const handleSelectView = useCallback(
+    (view: NavView) => {
+      setActiveView(view);
+      if (view === 'mobile' && isDesktopDevice()) {
+        showToast(
+          'Mobile Download is for Android phones only — use Setup Guide (Desktop Download) on desktop.',
+          'error'
+        );
+      }
+    },
+    [showToast]
+  );
+
   return (
     <div className="min-h-screen flex flex-col sm:flex-row bg-[#0d1117] text-[#e6edf3]">
       <Sidebar
         activeView={activeView}
-        onSelectView={setActiveView}
+        onSelectView={handleSelectView}
         username={launcherState.options.username}
         selectedVersion={launcherState.selectedVersion}
         installedCount={launcherState.installedVersions.length}
@@ -644,19 +657,8 @@ export default function App() {
               modLoader={launcherState.modLoader}
               mods={launcherState.mods}
               advancedConfig={launcherState.advancedConfig}
-              onCopyText={handleCopyText}
-            />
-          )}
-
-          {activeView === 'downloads' && (
-            <DownloadsView
-              activeScript={activeScript}
-              options={launcherState.options}
-              selectedVersion={launcherState.selectedVersion}
-              modLoader={launcherState.modLoader}
-              mods={launcherState.mods}
-              advancedConfig={launcherState.advancedConfig}
-              onCopyText={handleCopyText}
+              onNotifyBlocked={(msg) => showToast(msg, 'error')}
+              onNavigate={handleSelectView}
             />
           )}
 

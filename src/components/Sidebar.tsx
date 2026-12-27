@@ -6,7 +6,6 @@ import {
   User,
   FileCode2,
   Smartphone,
-  Download,
   Terminal,
 } from 'lucide-react';
 import { NavView } from '../types/launcher';
@@ -21,13 +20,12 @@ interface SidebarProps {
 }
 
 const NAV_ITEMS: { id: NavView; label: string; icon: typeof Play }[] = [
-  { id: 'launcher', label: 'Setup Guide', icon: Play },
+  { id: 'launcher', label: 'Setup Guide (Desktop Download)', icon: Play },
   { id: 'versions', label: 'Versions', icon: Layers },
   { id: 'mods', label: 'Mods', icon: Package },
   { id: 'profiles', label: 'Profiles', icon: User },
   { id: 'script', label: 'Script & Copy', icon: FileCode2 },
-  { id: 'mobile', label: 'Mobile (Java)', icon: Smartphone },
-  { id: 'downloads', label: 'Downloads', icon: Download },
+  { id: 'mobile', label: 'Mobile Download', icon: Smartphone },
   { id: 'console', label: 'Console', icon: Terminal },
 ];
 
@@ -80,7 +78,7 @@ export function Sidebar({
                     type="button"
                     onClick={() => onSelectView(id)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`w-full flex items-center gap-2.5 lg:gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`w-full flex items-center gap-2.5 lg:gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors duration-150 text-left leading-snug cursor-pointer ${
                       isActive
                         ? 'bg-[#19212c] text-[#e6edf3] border border-[#2f3d50]'
                         : 'text-[#93a1b3] hover:text-[#e6edf3] hover:bg-[#19212c]/60 border border-transparent'
@@ -91,7 +89,7 @@ export function Sidebar({
                         isActive ? 'text-[#4ade80]' : 'text-[#8392a6]'
                       }`}
                     />
-                    <span>{label}</span>
+                    <span className="min-w-0">{label}</span>
                   </button>
                 );
               })}

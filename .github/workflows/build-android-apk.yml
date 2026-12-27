@@ -10,7 +10,7 @@ on:
       - '.github/workflows/build-android-apk.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -47,13 +47,17 @@ jobs:
           chmod +x build_runtime_arm64.sh
           bash build_runtime_arm64.sh
 
-      - name: Build Skivolt Launcher debug APK
+      - name: Build Skivolt Launcher APK
         working-directory: android
-        run: gradle assembleDebug --no-daemon
+        run: |
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../SkivoltLauncher.apk
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+      - name: Publish direct APK download to GitHub Releases (no .zip)
+        uses: softprops/action-gh-release@v2
         with:
-          name: SkivoltLauncher-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 30
+          tag_name: latest
+          name: Skivolt Launcher Mobile APK
+          body: Direct installable SkivoltLauncher.apk (no .zip extraction needed). Tap SkivoltLauncher.apk below on your Android phone to install.
+          files: SkivoltLauncher.apk
+          make_latest: true

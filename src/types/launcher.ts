@@ -71,7 +71,7 @@ export interface MinecraftVersion {
   sizeMb: number;
 }
 
-export type NavView = 'launcher' | 'versions' | 'mods' | 'profiles' | 'script' | 'mobile' | 'downloads' | 'console';
+export type NavView = 'launcher' | 'versions' | 'mods' | 'profiles' | 'script' | 'mobile' | 'console';
 
 export type ScriptMode = 'original' | 'synced';
 

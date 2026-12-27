@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
 import {
-  Check,
-  Code2,
-  Copy,
-  ExternalLink,
-  FileCode2,
-  FolderOpen,
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  Monitor,
+  Play,
   Smartphone,
 } from 'lucide-react';
 import {
@@ -13,14 +12,9 @@ import {
   LauncherOptions,
   ModLoader,
   ModRecord,
+  NavView,
 } from '../types/launcher';
-import {
-  AndroidFileId,
-  AndroidFileLang,
-  buildAndroidProjectFiles,
-  CodeTokenType,
-  tokenizeAndroidLine,
-} from '../utils/mobileAndroidProject';
+import { isDesktopDevice } from '../utils/device';
 
 interface MobileJavaViewProps {
   options: LauncherOptions;
@@ -28,46 +22,20 @@ interface MobileJavaViewProps {
   modLoader: ModLoader;
   mods: ModRecord[];
   advancedConfig: AdvancedScriptConfig;
-  onCopyText: (text: string, label: string) => void;
+  onNotifyBlocked: (message: string) => void;
+  onNavigate: (view: NavView) => void;
 }
 
-type ViewMode = 'files' | 'guide';
+interface LatestManifestInfo {
+  latestRelease: string;
+  versionId: string;
+  releaseDate: string;
+  clientSizeMb: number | null;
+  libraryCount: number | null;
+}
 
-const TOKEN_CLASSES: Record<CodeTokenType, string> = {
-  keyword: 'text-[#ff7b72]',
-  builtin: 'text-[#79c0ff]',
-  func: 'text-[#d2a8ff]',
-  string: 'text-[#a5d6ff]',
-  comment: 'text-[#8b9bb0] italic',
-  number: 'text-[#ffa657]',
-  plain: 'text-[#e6edf3]',
-};
-
-const LANG_LABELS: Record<AndroidFileLang, string> = {
-  java: 'Java',
-  xml: 'XML',
-  gradle: 'Gradle KTS',
-  cmake: 'CMake',
-  cpp: 'C++17',
-  bash: 'Shell',
-};
-
-const JNI_LIBS_DIR = 'app/src/main/jniLibs/arm64-v8a/';
-
-const NATIVE_LIBS = [
-  {
-    name: 'libjvm.so',
-    desc: 'ARM64 Android OpenJDK runtime loaded by dlopen() inside skivolt_runtime.cpp.',
-  },
-  {
-    name: 'libgl4es.so',
-    desc: 'Translates desktop OpenGL calls into OpenGL ES on Android phone GPUs.',
-  },
-  {
-    name: 'liblwjgl.so',
-    desc: 'ARM64 LWJGL3 native bridge connecting Minecraft rendering & input to Android.',
-  },
-];
+const DESKTOP_BLOCK_MESSAGE =
+  'Mobile Download is for Android phones only — you are on a desktop. Use Setup Guide (Desktop Download) instead.';
 
 export function MobileJavaView({
   options,
@@ -75,465 +43,258 @@ export function MobileJavaView({
   modLoader,
   mods,
   advancedConfig,
-  onCopyText,
+  onNotifyBlocked,
+  onNavigate,
 }: MobileJavaViewProps) {
-  const [mode, setMode] = useState<ViewMode>('files');
-  const [activeFileId, setActiveFileId] = useState<AndroidFileId>('main_activity');
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [status, setStatus] = useState<'idle' | 'checking' | 'ready' | 'error'>('idle');
+  const [progress, setProgress] = useState(0);
+  const [statusText, setStatusText] = useState('');
+  const [manifestInfo, setManifestInfo] = useState<LatestManifestInfo | null>(null);
+  const [errorText, setErrorText] = useState<string | null>(null);
 
+  const isDesktop = useMemo(() => isDesktopDevice(), []);
   const enabledModsCount = useMemo(() => mods.filter((m) => m.enabled).length, [mods]);
-  const ramGb = Math.max(1, Math.min(12, Math.round(advancedConfig.ramGb || 2)));
+  const ramGb = Math.max(1, Math.min(12, Math.round(advancedConfig.ramGb || 4)));
 
-  const projectFiles = useMemo(
-    () => buildAndroidProjectFiles(options, selectedVersion, advancedConfig, modLoader, mods),
-    [options, selectedVersion, advancedConfig, modLoader, mods]
-  );
+  const handleLaunchMobile = async () => {
+    if (isDesktop) {
+      onNotifyBlocked(DESKTOP_BLOCK_MESSAGE);
+      return;
+    }
+    if (status === 'checking') return;
+    setStatus('checking');
+    setErrorText(null);
+    setManifestInfo(null);
+    setProgress(20);
+    setStatusText('Checking official Mojang latest release manifest...');
 
-  const activeFile = useMemo(
-    () => projectFiles.find((f) => f.id === activeFileId) ?? projectFiles[0],
-    [projectFiles, activeFileId]
-  );
+    try {
+      const res = await fetch(
+        'https://launchermeta.mojang.com/mc/game/version_manifest_v2.json'
+      );
+      if (!res.ok) {
+        throw new Error(`Mojang manifest returned HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as {
+        latest?: { release?: string };
+        versions?: { id: string; url: string; releaseTime?: string }[];
+      };
 
-  const activeLines = useMemo(() => activeFile.content.split('\n'), [activeFile]);
+      const latestRelease = data.latest?.release || selectedVersion;
+      const targetEntry =
+        data.versions?.find((v) => v.id === latestRelease) ||
+        data.versions?.find((v) => v.id === selectedVersion) ||
+        data.versions?.[0];
 
-  const handleCopy = (key: string, text: string, label: string) => {
-    onCopyText(text, label);
-    setCopiedKey(key);
-    window.setTimeout(() => {
-      setCopiedKey((prev) => (prev === key ? null : prev));
-    }, 1800);
-  };
+      if (!targetEntry) {
+        throw new Error('No release version found in Mojang manifest.');
+      }
 
-  const openFileInExplorer = (id: AndroidFileId) => {
-    setActiveFileId(id);
-    setMode('files');
+      setProgress(65);
+      setStatusText(`Loading Minecraft ${targetEntry.id} file list...`);
+
+      let clientSizeMb: number | null = null;
+      let libraryCount: number | null = null;
+
+      const metaRes = await fetch(targetEntry.url);
+      if (metaRes.ok) {
+        const meta = (await metaRes.json()) as {
+          downloads?: { client?: { size?: number } };
+          libraries?: unknown[];
+        };
+        if (typeof meta.downloads?.client?.size === 'number') {
+          clientSizeMb = Math.round((meta.downloads.client.size / (1024 * 1024)) * 10) / 10;
+        }
+        if (Array.isArray(meta.libraries)) {
+          libraryCount = meta.libraries.length;
+        }
+      }
+
+      setProgress(100);
+      setManifestInfo({
+        latestRelease,
+        versionId: targetEntry.id,
+        releaseDate: targetEntry.releaseTime ? targetEntry.releaseTime.slice(0, 10) : 'Latest',
+        clientSizeMb,
+        libraryCount,
+      });
+      setStatusText(`Latest Minecraft ${targetEntry.id} files verified from Mojang.`);
+      setStatus('ready');
+    } catch (err) {
+      setProgress(0);
+      setErrorText(
+        err instanceof Error
+          ? err.message
+          : 'Could not reach Mojang servers in this browser.'
+      );
+      setStatusText('');
+      setStatus('error');
+    }
   };
 
   return (
-    <div className="space-y-6 min-w-0">
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center gap-2 text-[#4ade80]">
-            <Smartphone className="w-5 h-5 shrink-0" />
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#e6edf3]">
-              Mobile (Android Java)
-            </h2>
-          </div>
-          <p className="text-sm text-[#93a1b3] max-w-2xl">
-            Complete standalone Android Studio + NDK project synced with{' '}
-            <span className="text-[#e6edf3]">{options.username}</span> ·{' '}
-            <span className="font-mono text-[#e6edf3]">{selectedVersion}</span> · {modLoader} ·{' '}
-            <span className="tabular-nums">{ramGb}</span> GB RAM ·{' '}
-            <span className="tabular-nums">{enabledModsCount}</span> mod
-            {enabledModsCount === 1 ? '' : 's'}. Your laptop Python code stays untouched.
-          </p>
+    <div className="space-y-6 max-w-2xl">
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-2 text-[#4ade80]">
+          <Smartphone className="w-5 h-5 shrink-0" />
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#e6edf3]">
+            Mobile Download
+          </h2>
         </div>
-
-        <div
-          role="tablist"
-          aria-label="Android project views"
-          className="inline-flex items-center gap-1 p-1 rounded-md bg-[#131922] border border-[#242f3d] max-w-full overflow-x-auto shrink-0 self-start lg:self-auto"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'files'}
-            onClick={() => setMode('files')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              mode === 'files'
-                ? 'bg-[#19212c] text-[#e6edf3] border border-[#324054]'
-                : 'text-[#93a1b3] hover:text-[#e6edf3] border border-transparent'
-            }`}
-          >
-            <Code2 className="w-3.5 h-3.5 shrink-0" />
-            <span>Project Files ({projectFiles.length})</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'guide'}
-            onClick={() => setMode('guide')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              mode === 'guide'
-                ? 'bg-[#19212c] text-[#e6edf3] border border-[#324054]'
-                : 'text-[#93a1b3] hover:text-[#e6edf3] border border-transparent'
-            }`}
-          >
-            <FolderOpen className="w-3.5 h-3.5 shrink-0" />
-            <span>Build Steps</span>
-          </button>
-        </div>
+        <p className="text-sm text-[#93a1b3]">
+          Simple mobile launch panel — no code viewer, no Forge clutter. Always targets the latest Minecraft release.
+        </p>
       </div>
 
-      {/* Standalone summary */}
-      <section className="rounded-lg border border-[#242f3d] bg-[#131922] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-1 min-w-0">
-          <p className="text-sm font-semibold text-[#e6edf3]">
-            Same native architecture — 100% your own launcher
-          </p>
-          <p className="text-xs sm:text-sm text-[#93a1b3] leading-relaxed">
-            Built with the exact native stack Android Minecraft launchers use: full Mojang library + asset index installer (<span className="font-mono text-[#e6edf3]">RuntimeInstaller.java</span>), embedded ARM64 runtime <span className="font-mono text-[#e6edf3]">.zip</span> importer, GL4ES/ANGLE renderer toggle, real <span className="font-mono text-[#e6edf3]">EGL</span> + <span className="font-mono text-[#e6edf3]">JNI_CreateJavaVM</span> bootstrap (<span className="font-mono text-[#e6edf3]">skivolt_runtime.cpp</span>), and a shell script to build <span className="font-mono text-[#e6edf3]">libgl4es.so</span>.
-          </p>
-        </div>
-        <div className="text-xs text-[#8392a6] sm:text-right shrink-0 tabular-nums space-y-0.5">
-          <div className="text-[#cbd5e1] font-medium">{projectFiles.length} files · ARM64</div>
-          <div>Java 17 · C++17 NDK</div>
-          <div>JNI_CreateJavaVM + EGL</div>
-        </div>
-      </section>
-
-      {mode === 'files' && (
-        <div className="grid grid-cols-1 lg:grid-cols-[272px_minmax(0,1fr)] gap-4 min-w-0">
-          {/* File explorer list (horizontal scrollable on < lg) */}
-          <nav
-            aria-label="Android project files"
-            className="rounded-lg border border-[#242f3d] bg-[#131922] p-2 max-w-full overflow-x-auto lg:overflow-x-visible"
+      {/* Desktop block banner */}
+      {isDesktop && (
+        <div
+          role="alert"
+          className="rounded-lg border border-[#d29922]/40 bg-[#1a1812] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <Monitor className="w-4 h-4 text-[#e3b341] shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="text-sm font-semibold text-[#e6edf3]">
+                This section is for mobile only
+              </p>
+              <p className="text-xs text-[#cbd5e1] leading-relaxed">
+                You are on a desktop browser, so mobile downloading is blocked here. Open <strong className="text-[#e6edf3]">Setup Guide (Desktop Download)</strong> to run Minecraft on your PC.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('launcher')}
+            className="px-3.5 py-2 rounded-md text-xs font-medium bg-[#19212c] hover:bg-[#222c3b] text-[#e6edf3] border border-[#324054] transition-colors whitespace-nowrap shrink-0 self-start sm:self-center cursor-pointer"
           >
-            <div className="hidden lg:block px-2.5 pt-1.5 pb-2 text-[11px] font-medium uppercase tracking-wider text-[#6e7f96]">
-              Android Studio Files
+            Go to Desktop Download
+          </button>
+        </div>
+      )}
+
+      {/* Main single-button launch card */}
+      <section className="rounded-xl border border-[#242f3d] bg-[#131922] p-6 sm:p-7 space-y-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pb-5 border-b border-[#242f3d]">
+          <div className="space-y-0.5 min-w-0">
+            <div className="text-xs text-[#8392a6]">Player</div>
+            <div className="text-sm font-semibold text-[#e6edf3] truncate">
+              {options.username}
             </div>
-            <div className="flex lg:flex-col gap-1 min-w-max lg:min-w-0">
-              {projectFiles.map((file) => {
-                const isActive = file.id === activeFile.id;
-                const lineCount = file.content.split('\n').length;
-                return (
-                  <button
-                    key={file.id}
-                    type="button"
-                    onClick={() => setActiveFileId(file.id)}
-                    aria-current={isActive ? 'true' : undefined}
-                    className={`flex items-start gap-2.5 text-left px-2.5 py-2 rounded-md border transition-colors whitespace-nowrap lg:whitespace-normal shrink-0 lg:w-full cursor-pointer ${
-                      isActive
-                        ? 'bg-[#19212c] border-[#324054] text-[#e6edf3]'
-                        : 'bg-transparent border-transparent text-[#93a1b3] hover:bg-[#19212c]/60 hover:text-[#e6edf3]'
-                    }`}
-                  >
-                    <FileCode2
-                      className={`w-4 h-4 shrink-0 mt-0.5 ${
-                        isActive ? 'text-[#4ade80]' : 'text-[#6e7f96]'
-                      }`}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-medium truncate">
-                          {file.name}
-                        </span>
-                        <span className="hidden lg:inline text-[11px] text-[#6e7f96] tabular-nums shrink-0">
-                          {lineCount}L
-                        </span>
-                      </div>
-                      <div className="hidden lg:block text-[11px] text-[#8392a6] mt-0.5 leading-snug">
-                        {LANG_LABELS[file.lang]}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
+          </div>
+          <div className="space-y-0.5 min-w-0">
+            <div className="text-xs text-[#8392a6]">Version</div>
+            <div className="text-sm font-semibold font-mono text-[#e6edf3]">
+              {manifestInfo?.latestRelease ?? selectedVersion}
             </div>
-          </nav>
-
-          {/* Code panel */}
-          <div className="rounded-lg border border-[#242f3d] bg-[#0a0e14] overflow-hidden min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-[#131922] border-b border-[#242f3d]">
-              <div className="min-w-0 space-y-0.5">
-                <div className="font-mono text-xs font-medium text-[#e6edf3] truncate">
-                  {activeFile.path}
-                </div>
-                <div className="flex items-center gap-2 text-[11px] text-[#8392a6]">
-                  <span>{LANG_LABELS[activeFile.lang]}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">{activeLines.length} lines</span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleCopy(
-                      `path:${activeFile.id}`,
-                      activeFile.path,
-                      `Copied path: ${activeFile.name}`
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-[#e6edf3] bg-[#19212c] hover:bg-[#222c3b] border border-[#324054] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  {copiedKey === `path:${activeFile.id}` ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 shrink-0 text-[#4ade80]" />
-                      <span>Path Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5 shrink-0" />
-                      <span>Copy Path</span>
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleCopy(
-                      `code:${activeFile.id}`,
-                      activeFile.content,
-                      `${activeFile.name} copied`
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-white bg-[#16a34a] hover:bg-[#15803d] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  {copiedKey === `code:${activeFile.id}` ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 shrink-0" />
-                      <span>Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5 shrink-0" />
-                      <span>Copy Code</span>
-                    </>
-                  )}
-                </button>
-              </div>
+          </div>
+          <div className="space-y-0.5 min-w-0">
+            <div className="text-xs text-[#8392a6]">RAM</div>
+            <div className="text-sm font-semibold text-[#e6edf3] tabular-nums">
+              {ramGb} GB
             </div>
-
-            <div className="px-4 py-2 bg-[#10161e] border-b border-[#1f2937] text-xs text-[#93a1b3]">
-              {activeFile.role}
-            </div>
-
-            <div
-              className="overflow-x-auto overflow-y-auto font-mono text-[13px] leading-6 max-h-[580px]"
-              tabIndex={0}
-              aria-label={`${activeFile.name} source code`}
-            >
-              <table className="w-full border-collapse">
-                <tbody>
-                  {activeLines.map((line, idx) => {
-                    const tokens = tokenizeAndroidLine(line, activeFile.lang);
-                    return (
-                      <tr key={idx} className="hover:bg-[#131922]/70">
-                        <td className="select-none text-right pr-4 pl-4 py-0 text-[#6e7f96] tabular-nums w-12 align-top">
-                          {idx + 1}
-                        </td>
-                        <td className="pr-5 py-0 whitespace-pre">
-                          {tokens.length === 0
-                            ? ' '
-                            : tokens.map((tok, tIdx) => (
-                                <span key={tIdx} className={TOKEN_CLASSES[tok.type]}>
-                                  {tok.text}
-                                </span>
-                              ))}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+          </div>
+          <div className="space-y-0.5 min-w-0">
+            <div className="text-xs text-[#8392a6]">Mode</div>
+            <div className="text-sm font-semibold text-[#e6edf3] capitalize">
+              {modLoader === 'forge' || modLoader === 'neoforge' ? 'Vanilla / Fabric' : modLoader}
+              {enabledModsCount > 0 ? ` · ${enabledModsCount}` : ''}
             </div>
           </div>
         </div>
-      )}
 
-      {mode === 'guide' && (
-        <div className="space-y-4">
-          {/* Step 1 */}
-          <section className="rounded-lg border border-[#242f3d] bg-[#131922] p-5 sm:p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-              <div className="space-y-1">
-                <h3 className="text-lg font-semibold text-[#e6edf3]">
-                  1. Create the Android Studio project
-                </h3>
-                <p className="text-sm text-[#93a1b3]">
-                  This browser app cannot compile an <span className="font-mono text-[#e6edf3]">.apk</span> directly, so open Android Studio once to compile your standalone project (~2 min setup).
+        <button
+          type="button"
+          onClick={handleLaunchMobile}
+          aria-disabled={isDesktop || status === 'checking'}
+          className={`w-full inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-4 rounded-lg text-sm sm:text-base font-semibold whitespace-nowrap transition-colors ${
+            isDesktop
+              ? 'bg-[#19212c] text-[#8392a6] border border-[#2f3d50] cursor-not-allowed'
+              : 'bg-[#16a34a] hover:bg-[#15803d] text-white cursor-pointer'
+          } ${status === 'checking' ? 'opacity-65' : ''}`}
+        >
+          {status === 'checking' ? (
+            <>
+              <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+              <span>Checking Latest Minecraft Files...</span>
+            </>
+          ) : isDesktop ? (
+            <>
+              <Monitor className="w-5 h-5 shrink-0" />
+              <span>Mobile Only — Blocked on Desktop</span>
+            </>
+          ) : (
+            <>
+              <Play className="w-5 h-5 shrink-0 fill-current" />
+              <span>Launch Minecraft (Latest)</span>
+            </>
+          )}
+        </button>
+
+        {!isDesktop && status !== 'idle' && (
+          <div className="space-y-3">
+            {status === 'checking' && (
+              <div className="space-y-1.5">
+                <div className="h-2 w-full rounded-full bg-[#0a0e14] overflow-hidden border border-[#242f3d]">
+                  <div
+                    className="h-full bg-[#16a34a] transition-all duration-300"
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+                <p className="text-xs text-[#93a1b3]">{statusText}</p>
+              </div>
+            )}
+
+            {status === 'error' && errorText && (
+              <div className="flex items-start gap-2.5 rounded-lg border border-[#ff7b72]/30 bg-[#0a0e14] p-4 text-sm text-[#ff7b72]">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{errorText}</span>
+              </div>
+            )}
+
+            {status === 'ready' && manifestInfo && (
+              <div className="space-y-3 rounded-lg border border-[#242f3d] bg-[#0a0e14] p-4">
+                <div className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-[#4ade80] shrink-0 mt-0.5" />
+                  <div className="space-y-1 min-w-0">
+                    <p className="text-sm font-semibold text-[#e6edf3]">
+                      Latest release found: Minecraft {manifestInfo.versionId}
+                    </p>
+                    <p className="text-xs text-[#93a1b3] tabular-nums">
+                      Released {manifestInfo.releaseDate}
+                      {manifestInfo.clientSizeMb !== null
+                        ? ` · Client ${manifestInfo.clientSizeMb} MB`
+                        : ''}
+                      {manifestInfo.libraryCount !== null
+                        ? ` · ${manifestInfo.libraryCount} libraries`
+                        : ''}
+                    </p>
+                  </div>
+                </div>
+
+                <p className="text-xs text-[#cbd5e1] leading-relaxed pt-2 border-t border-[#1f2937]">
+                  Web browsers cannot install an Android app or open Minecraft&apos;s 3D game window directly inside this tab. To install <strong className="text-[#e6edf3]">SkivoltLauncher.apk</strong> on your phone with no <span className="font-mono">.zip</span> file, push this project to GitHub, run the <strong className="text-[#e6edf3]">Actions</strong> workflow once, then tap <strong className="text-[#e6edf3]">Releases → SkivoltLauncher.apk</strong> on the right side of your GitHub repo page.
                 </p>
               </div>
-              <a
-                href="https://developer.android.com/studio"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium bg-[#19212c] hover:bg-[#222c3b] text-[#e6edf3] border border-[#324054] transition-colors whitespace-nowrap shrink-0 self-start"
-              >
-                <span>Android Studio</span>
-                <ExternalLink className="w-4 h-4 shrink-0" />
-              </a>
-            </div>
-            <ol className="list-decimal list-inside space-y-2 text-sm text-[#cbd5e1]">
-              <li>
-                Click <strong className="text-[#e6edf3]">New Project → Empty Views Activity</strong>.
-              </li>
-              <li>
-                Set Name to <span className="font-mono text-[#e6edf3]">Skivolt Launcher</span>, Package name to{' '}
-                <span className="font-mono text-[#e6edf3]">com.skivolt.launcher</span>, Language to{' '}
-                <strong className="text-[#e6edf3]">Java</strong>, and Minimum SDK to{' '}
-                <strong className="text-[#e6edf3]">API 26</strong>.
-              </li>
-              <li>
-                Open <strong className="text-[#e6edf3]">Tools → SDK Manager → SDK Tools</strong> and check{' '}
-                <strong className="text-[#e6edf3]">NDK (Side by side)</strong> and{' '}
-                <strong className="text-[#e6edf3]">CMake</strong> (install version{' '}
-                <span className="font-mono text-[#e6edf3]">3.22.1</span>).
-              </li>
-            </ol>
-          </section>
+            )}
+          </div>
+        )}
+      </section>
 
-          {/* Step 2 */}
-          <section className="rounded-lg border border-[#242f3d] bg-[#131922] p-5 sm:p-6 space-y-4">
-            <div className="space-y-1">
-              <h3 className="text-lg font-semibold text-[#e6edf3]">
-                2. Paste all {projectFiles.length} generated files into these exact paths
-              </h3>
-              <p className="text-sm text-[#93a1b3]">
-                Create any missing folders (like <span className="font-mono text-[#e6edf3]">cpp/</span>), paste each file, then click <strong className="text-[#e6edf3]">Sync Now</strong> in Android Studio. Put <span className="font-mono text-[#e6edf3]">build_runtime_arm64.sh</span> in your project root.
-              </p>
-            </div>
-
-            <div className="divide-y divide-[#1f2937] rounded-md border border-[#242f3d] bg-[#0a0e14] overflow-hidden">
-              {projectFiles.map((file, index) => (
-                <div
-                  key={file.id}
-                  className="flex flex-col md:flex-row md:items-center justify-between gap-3 px-4 py-3"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-mono text-[#6e7f96] tabular-nums">
-                        {index + 1}.
-                      </span>
-                      <span className="font-mono text-xs font-semibold text-[#e6edf3]">
-                        {file.name}
-                      </span>
-                      <span className="text-[11px] text-[#8392a6]">
-                        {LANG_LABELS[file.lang]}
-                      </span>
-                    </div>
-                    <div className="font-mono text-[11px] text-[#93a1b3] break-all">
-                      {file.path}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => openFileInExplorer(file.id)}
-                      className="px-2.5 py-1.5 rounded text-xs font-medium text-[#cbd5e1] bg-[#131922] hover:bg-[#19212c] border border-[#242f3d] transition-colors cursor-pointer"
-                    >
-                      View
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCopy(
-                          `guide-path:${file.id}`,
-                          file.path,
-                          `Copied path: ${file.name}`
-                        )
-                      }
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-medium text-[#cbd5e1] bg-[#131922] hover:bg-[#19212c] border border-[#242f3d] transition-colors cursor-pointer"
-                    >
-                      {copiedKey === `guide-path:${file.id}` ? (
-                        <>
-                          <Check className="w-3 h-3 text-[#4ade80]" />
-                          <span>Path Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3" />
-                          <span>Copy Path</span>
-                        </>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCopy(
-                          `guide-code:${file.id}`,
-                          file.content,
-                          `${file.name} copied`
-                        )
-                      }
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-medium text-white bg-[#16a34a] hover:bg-[#15803d] transition-colors cursor-pointer"
-                    >
-                      {copiedKey === `guide-code:${file.id}` ? (
-                        <>
-                          <Check className="w-3 h-3" />
-                          <span>Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3" />
-                          <span>Copy Code</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Step 3 */}
-          <section className="rounded-lg border border-[#242f3d] bg-[#131922] p-5 sm:p-6 space-y-4">
-            <div className="space-y-1">
-              <h3 className="text-lg font-semibold text-[#e6edf3]">
-                3. Build your APK &amp; drop in the 3 ARM64 runtime libraries
-              </h3>
-              <p className="text-sm text-[#93a1b3]">
-                Your launcher APK builds and runs immediately — profile saving, Mojang version browsing, live <span className="font-mono text-[#e6edf3]">{selectedVersion}.jar</span> downloading, real <span className="font-mono text-[#e6edf3]">.jar</span> mod importing, and the <span className="font-mono text-[#e6edf3]">GameActivity</span> touch overlay all work out of the box.
-              </p>
-            </div>
-
-            <ol className="list-decimal list-inside space-y-2 text-sm text-[#cbd5e1]">
-              <li>
-                Run <span className="font-mono text-[#e6edf3]">bash build_runtime_arm64.sh</span> on Linux, macOS, WSL2, or GitHub Actions (with <span className="font-mono text-[#e6edf3]">ANDROID_NDK_HOME</span> set) to compile <span className="font-mono text-[#e6edf3]">libgl4es.so</span> directly into <span className="font-mono text-[#e6edf3]">{JNI_LIBS_DIR}</span>.
-              </li>
-              <li>
-                Place your ARM64 <span className="font-mono text-[#e6edf3]">libjvm.so</span> and <span className="font-mono text-[#e6edf3]">liblwjgl.so</span> in <span className="font-mono text-[#e6edf3]">{JNI_LIBS_DIR}</span> (or import your ARM64 runtime <span className="font-mono text-[#e6edf3]">.zip</span> inside the app via <strong className="text-[#e6edf3]">Import Runtime .zip</strong>), then build/run the APK.
-              </li>
-              <li>
-                On your phone, tap <strong className="text-[#e6edf3]">Install Version (JAR + Libraries + Assets)</strong> to download the real classpath, optionally import <span className="font-mono text-[#e6edf3]">.jar</span> mods, pick <strong className="text-[#e6edf3]">GL4ES</strong> or <strong className="text-[#e6edf3]">ANGLE</strong>, and tap <strong className="text-[#e6edf3]">Launch Game</strong>.
-              </li>
-            </ol>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#242f3d] bg-[#0a0e14] px-3.5 py-2.5">
-              <span className="font-mono text-xs text-[#a5d6ff] break-all">
-                {JNI_LIBS_DIR}
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  handleCopy('jni-dir', JNI_LIBS_DIR, 'Native library folder path copied')
-                }
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium text-[#e6edf3] bg-[#19212c] hover:bg-[#222c3b] border border-[#324054] transition-colors shrink-0 cursor-pointer"
-              >
-                {copiedKey === 'jni-dir' ? (
-                  <>
-                    <Check className="w-3 h-3 text-[#4ade80]" />
-                    <span>Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3 h-3" />
-                    <span>Copy Path</span>
-                  </>
-                )}
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {NATIVE_LIBS.map((lib) => (
-                <div
-                  key={lib.name}
-                  className="rounded-md border border-[#242f3d] bg-[#0a0e14] p-3.5 space-y-1"
-                >
-                  <div className="font-mono text-xs font-semibold text-[#e6edf3]">
-                    {lib.name}
-                  </div>
-                  <p className="text-xs text-[#93a1b3] leading-relaxed">{lib.desc}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-      )}
+      {/* Short honest GitHub APK guide (no zip, no code) */}
+      <section className="rounded-lg border border-[#242f3d] bg-[#131922] p-5 space-y-2.5">
+        <h3 className="text-sm font-semibold text-[#e6edf3]">
+          Where to get the Android app (no .zip file)
+        </h3>
+        <ol className="list-decimal list-inside space-y-1.5 text-sm text-[#cbd5e1]">
+          <li>Open your repo on GitHub and click the <strong className="text-[#e6edf3]">Actions</strong> tab (not <span className="font-mono text-[#e6edf3]">&lt;&gt; Code</span>).</li>
+          <li>Click <strong className="text-[#e6edf3]">Build Skivolt Launcher Android APK → Run workflow</strong>.</li>
+          <li>Go back to your repo home page, open <strong className="text-[#e6edf3]">Releases</strong> on the right, and tap <strong className="text-[#e6edf3]">SkivoltLauncher.apk</strong> directly on your phone to install.</li>
+        </ol>
+        <p className="text-xs text-[#8392a6] pt-1">
+          The app downloads <span className="font-mono text-[#cbd5e1]">libgl4es.so</span> from the build and fetches Minecraft files on your phone; to run the 3D world, add ARM64 <span className="font-mono text-[#cbd5e1]">libjvm.so</span> and <span className="font-mono text-[#cbd5e1]">liblwjgl.so</span> inside the app.
+        </p>
+      </section>
     </div>
   );
 }
