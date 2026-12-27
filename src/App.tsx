@@ -45,6 +45,7 @@ import { ModsView } from './components/ModsView';
 import { ProfilesView } from './components/ProfilesView';
 import { ScriptView } from './components/ScriptView';
 import { MobileJavaView } from './components/MobileJavaView';
+import { DownloadsView } from './components/DownloadsView';
 import { ConsoleView } from './components/ConsoleView';
 import { Toast, ToastMessage } from './components/Toast';
 
@@ -638,6 +639,18 @@ export default function App() {
 
           {activeView === 'mobile' && (
             <MobileJavaView
+              options={launcherState.options}
+              selectedVersion={launcherState.selectedVersion}
+              modLoader={launcherState.modLoader}
+              mods={launcherState.mods}
+              advancedConfig={launcherState.advancedConfig}
+              onCopyText={handleCopyText}
+            />
+          )}
+
+          {activeView === 'downloads' && (
+            <DownloadsView
+              activeScript={activeScript}
               options={launcherState.options}
               selectedVersion={launcherState.selectedVersion}
               modLoader={launcherState.modLoader}

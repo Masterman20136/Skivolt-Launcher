@@ -14,6 +14,7 @@ const VIEW_TITLES: Record<NavView, string> = {
   profiles: 'Profiles',
   script: 'Script & Copy',
   mobile: 'Mobile (Java)',
+  downloads: 'Downloads',
   console: 'Console',
 };
 

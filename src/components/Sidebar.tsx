@@ -6,6 +6,7 @@ import {
   User,
   FileCode2,
   Smartphone,
+  Download,
   Terminal,
 } from 'lucide-react';
 import { NavView } from '../types/launcher';
@@ -26,6 +27,7 @@ const NAV_ITEMS: { id: NavView; label: string; icon: typeof Play }[] = [
   { id: 'profiles', label: 'Profiles', icon: User },
   { id: 'script', label: 'Script & Copy', icon: FileCode2 },
   { id: 'mobile', label: 'Mobile (Java)', icon: Smartphone },
+  { id: 'downloads', label: 'Downloads', icon: Download },
   { id: 'console', label: 'Console', icon: Terminal },
 ];
 
